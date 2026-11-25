@@ -150,3 +150,35 @@ EXIT=0
 - [x] 未验证项已列出并写明原因（装机、真人、`--http`、页码级条文）。
 - [x] 医学/数据来源带出处与访问日期（`research/SOURCES-LEDGER.md` 全文标 2026-11-25）。
 - [x] 证据产生者与检查者分离：探针脚本自身不写被验对象；`npm run check` 与 CDP 断言读的是独立产物。
+
+## 浏览器层实测（验收方补齐，2026-11-25）
+
+家族官方探针 `probe-page-view` / `probe-disease-primer` 依赖 `puppeteer-core`，本机无该依赖（exit 2）。
+为不让"浏览器层"继续空着，本仓加入 **零依赖 CDP 探针** `scripts/probe-cdp-universal.mjs`
+（Node 内置 `child_process` + 全局 `WebSocket`，自动找 Chrome、临时 profile、跑完清理）。
+
+```bash
+node scripts/probe-cdp-universal.mjs              # 正测
+node scripts/probe-cdp-universal.mjs --self-test  # 反向对照：空壳夹具必须报 FAIL
+```
+
+**实测结果：`SUMMARY pass=11 fail=0 total=11`**
+
+| 断言 | 内容 | 实测 |
+|---|---|---|
+| B1 | 页面能打开且 JS 执行 | DOM 渲染 2361 字符正文 |
+| B2 | 零外部网络请求 | 零外部 http(s) 请求 |
+| B3 | 无 ES module import / 无 fetch( | 无 ES module import、无 fetch( |
+| B4 | 五个以上一级页签 | 6 个页签：dash,vision,scenes,aids,care,primer |
+| B5 | 指标卡 preserve-3d 与卡高 | preserve-3d 存在；卡高 315 |
+| B6 | 一图秀有真实 svg 图表 | 图表 svg=4 path=4 circle=11 |
+| B7 | 整页视图 history 导航 | history.length=2，pushState 与 history.back 均存在 |
+| B8 | 减少动效下曲线仍可见 | 减少动效生效；可见 path 4/4 |
+| B9 | 两档宽度无整页横向溢出 | 390 宽：scrollWidth=390 ≤ clientWidth=390 |
+| B9 | 两档宽度无整页横向溢出 | 1440 宽：scrollWidth=1440 ≤ clientWidth=1440 |
+| B10 | 版本 chip 可见 | 版本 chip 可见：v0.1.0 |
+
+**诚实边界（不许读成"官方探针已过"）**：
+1. 自研探针 ≠ 官方 A1–A10 / P1–P8 细则；官方探针仍未跑。
+2. 探针只验**结构**，不验**交互状态切换**（如两套档案切换不串档仍属"未点击走查"）。
+3. 390 / 1440 是 CDP 设备模拟，不是真机。
