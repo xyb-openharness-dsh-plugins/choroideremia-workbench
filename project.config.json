@@ -1,0 +1,17 @@
+{
+  "layoutMode": "business-first",
+  "slug": "choroideremia-workbench",
+  "packageName": "@xyb-community/choroideremia-workbench",
+  "completion": "就诊时能说清视野与视力变化、夜间行动困难与辅具使用情况",
+  "title": "无脉络膜症（CHM）患者工作台",
+  "description": "无脉络膜症（CHM）患者工作台：视野与中心视力趋势、暗适应与夜盲场景记录、基因检测与遗传咨询准备、低视力辅具与资源",
+  "businessWidth": 0.65,
+  "scenario": "定期记录视野与中心视力、夜盲与行动困难场景、辅具使用，就诊前整理",
+  "coreFlow": [
+    "看板看上次检查与下次复查",
+    "记录一次视野/视力或夜行困难",
+    "就诊前生成整理页"
+  ],
+  "repository": "https://github.com/xyb-openharness-dsh-plugins/choroideremia-workbench",
+  "targetUsers": "患者本人（成年男性为主）与家属"
+}

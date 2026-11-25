@@ -1,0 +1,1378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小夜宝 ChoroPal · 无脉络膜症（CHM）工作台 v0.1.0（演示原型）</title>
+<!--
+  小夜宝 ChoroPal · 无脉络膜症（CHM）患者与家属工作台 · 原型 v0.1.0
+  ---------------------------------------------------------------------
+  形态：单文件、file:// 双击可开、零外链（只有本目录两个本地数据文件）。
+  页面：看板 + 5 个 CHM 特有页签（① 视野与中心视力 ② 夜行与暗适应场景 ③ 辅具与阅读方式
+        ④ 就诊与遗传咨询准备 ⑤ 疾病概要）+ 整页视图（history 导航）+ 设置 + 版本 chip。
+  三条设计口径（见 docs/DIFF-MATRIX.md）：
+    D1 视野与中心视力分轨：换设备/换方法即拆可比组，跨设备不连线；
+    D2 夜盲/暗适应按场景记录（夜间出行 / 室内弱光 / 陌生环境），不做视力评分、不做综合分级；
+    D3 低视力辅具与阅读方式独立清单，与就诊准备页联动。
+  边界：本页不诊断、不处置、不预测；所有演示数据虚构（data-demo="true"）。
+  无障碍：原生 button、aria-pressed、键盘可达、减少动效下终态仍可见；默认字号明显大于常规。
+-->
+<style>
+/* ---------- 0. 令牌与基础 ---------- */
+:root{
+  --tz:1.15;                 /* 字号档：标准 1 / 大字 1.15（默认）/ 特大 1.32 —— 低视力优先 */
+  --paper:#FAF7F0;           /* 暖纸底 */
+  --surface:#FFFFFF;
+  --ink:#2E353B;
+  --muted:#5A646D;
+  --line:#D8D1C2;
+  --line-soft:#EAE4D8;
+  --accent:#3A5A78;          /* 古蓝：结构色 */
+  --accent-soft:#EDF1F5;
+  --action:#A4443C;          /* 主操作 */
+  --action-ink:#FFFFFF;
+  --ok:#2F6B4F;
+  --s-od:#A4443C;            /* 序列色：只表身份，不用红绿语义 */
+  --s-os:#C08268;
+  --s-fod:#3A5A78;
+  --s-fos:#7C97AE;
+  --radius:14px;
+  --gap:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  font-size:calc(17px * var(--tz)); line-height:1.72;
+  font-variant-numeric:tabular-nums;
+  -webkit-text-size-adjust:100%;
+}
+body[data-motion="reduce"] *{transition:none !important; animation:none !important}
+:focus-visible{outline:3px solid var(--accent); outline-offset:3px; border-radius:6px}
+button{font:inherit; color:inherit}
+h1,h2,h3,h4{margin:0; line-height:1.35}
+p{margin:0 0 calc(10px * var(--tz))}
+ul,ol{margin:0; padding-left:1.15em}
+li{margin:0 0 calc(4px * var(--tz))}
+a{color:var(--accent); text-underline-offset:3px}
+
+/* ---------- 1. 顶栏（三段式：品牌+版本 chip / 状态 / 操作） ---------- */
+.topbar{
+  position:sticky; top:0; z-index:20;
+  display:flex; align-items:center; gap:calc(10px * var(--tz));
+  flex-wrap:wrap;
+  padding:calc(10px * var(--tz)) clamp(12px,2vw,26px);
+  background:var(--surface);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex; align-items:center; gap:calc(8px * var(--tz)); min-width:0}
+.brand svg{flex:0 0 auto; width:calc(26px * var(--tz)); height:calc(26px * var(--tz))}
+.brand-name{font-weight:800; letter-spacing:.01em; white-space:nowrap}
+.chip{
+  display:inline-flex; align-items:center; gap:4px;
+  padding:2px calc(8px * var(--tz)); border-radius:999px;
+  font-size:calc(12px * var(--tz)); font-weight:700;
+  border:1px solid var(--line); background:var(--paper); color:var(--muted);
+  white-space:nowrap;
+}
+.chip.demo{border-color:#C9A227; background:#FBF4DC; color:#725B10}
+.chip.demo,.badge.demo{border-color:#C9A227; background:#FBF4DC; color:#725B10}
+.statusline{flex:1 1 260px; min-width:0; margin:0; color:var(--muted); font-size:calc(13px * var(--tz))}
+.top-actions{display:flex; align-items:center; gap:calc(8px * var(--tz)); flex-wrap:wrap}
+.btn{
+  min-height:44px; padding:calc(6px * var(--tz)) calc(13px * var(--tz));
+  display:inline-flex; align-items:center; gap:6px;
+  border:1px solid var(--line); border-radius:11px;
+  background:var(--surface); color:var(--ink); cursor:pointer;
+  font-size:calc(14px * var(--tz)); font-weight:600;
+}
+.btn:hover{border-color:var(--accent); color:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--accent-soft); border-color:var(--accent); color:var(--accent); font-weight:800}
+.btn.primary{background:var(--action); border-color:var(--action); color:var(--action-ink)}
+.btn.primary:hover{background:#8E3A33; color:var(--action-ink)}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.55; cursor:not-allowed}
+.btn.small{font-size:calc(13px * var(--tz)); min-height:40px; padding:4px calc(10px * var(--tz))}
+.prof-wrap{display:flex; align-items:center; gap:6px; font-size:calc(13px * var(--tz)); color:var(--muted)}
+select.btn{min-height:44px; padding-right:calc(8px * var(--tz))}
+
+/* ---------- 2. 页签 ---------- */
+.tabs{
+  display:flex; gap:6px; flex-wrap:wrap;
+  padding:calc(8px * var(--tz)) clamp(12px,2vw,26px) 0;
+  background:var(--paper);
+  border-bottom:1px solid var(--line);
+}
+.tab{
+  min-height:44px; padding:calc(6px * var(--tz)) calc(12px * var(--tz));
+  border:1px solid transparent; border-bottom:3px solid transparent;
+  border-radius:10px 10px 0 0; background:transparent; cursor:pointer;
+  font-size:calc(14px * var(--tz)); font-weight:600; color:var(--muted);
+}
+.tab:hover{color:var(--accent)}
+.tab[aria-pressed="true"]{color:var(--ink); background:var(--surface); border-color:var(--line); border-bottom-color:var(--action); font-weight:800}
+
+/* ---------- 3. 版式块 ---------- */
+main.view{
+  max-width:1180px; margin:0 auto;
+  padding:calc(18px * var(--tz)) clamp(12px,2vw,26px) calc(56px * var(--tz));
+  min-width:0;
+}
+.page-head{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:calc(14px * var(--tz))}
+.page-head h1{font-size:calc(21px * var(--tz)); font-weight:800}
+.page-head .sub{color:var(--muted); font-size:calc(13px * var(--tz))}
+.note{
+  font-size:calc(13px * var(--tz)); color:var(--muted); line-height:1.8;
+  background:var(--surface); border:1px dashed var(--line); border-radius:12px;
+  padding:calc(10px * var(--tz)) calc(13px * var(--tz)); margin-bottom:var(--gap);
+}
+.note strong{color:var(--ink)}
+.card{
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+  padding:calc(14px * var(--tz)) calc(16px * var(--tz)); min-width:0;
+  margin:0 0 var(--gap);
+}
+.card > h2{font-size:calc(16px * var(--tz)); font-weight:800; margin-bottom:calc(8px * var(--tz))}
+.card > h3{font-size:calc(15px * var(--tz)); font-weight:800; margin:calc(10px * var(--tz)) 0 6px}
+.grid2{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap)}
+.grid3{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap)}
+.meta{font-size:calc(12px * var(--tz)); color:var(--muted)}
+.badge{
+  display:inline-block; padding:1px calc(7px * var(--tz)); border-radius:999px;
+  font-size:calc(12px * var(--tz)); font-weight:700;
+  border:1px solid var(--line); background:var(--paper); color:var(--muted);
+}
+.badge.warn{border-color:#C9852B; background:#FCF1DE; color:#7A4E08}
+.badge.ok{border-color:var(--ok); background:#EAF4EE; color:var(--ok)}
+
+/* 状态卡（看板首卡） */
+.statuscard{display:flex; flex-wrap:wrap; gap:calc(14px * var(--tz)); align-items:flex-start}
+.statuscard .eyebrow{font-size:calc(12px * var(--tz)); letter-spacing:.06em; color:var(--muted); font-weight:700}
+.bignum{font-size:calc(38px * var(--tz)); font-weight:800; color:var(--action); line-height:1.1; margin:2px 0}
+.bignum small{font-size:calc(14px * var(--tz)); color:var(--muted); font-weight:600}
+.statuscard .now{flex:1 1 300px; min-width:0}
+.statuscard .exit-row{display:flex; gap:8px; flex-wrap:wrap; margin-top:calc(10px * var(--tz))}
+
+/* 并置：感受面 vs 指标面 */
+.sidebyside{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap); margin-top:calc(10px * var(--tz))}
+.sidebyside section{min-width:0}
+.sidebyside h3{font-size:calc(14px * var(--tz)); margin-bottom:6px}
+.sidebyside .col-tag{font-size:calc(12px * var(--tz)); color:var(--muted); margin-bottom:6px}
+
+/* ---------- 4. 指标卡：固定高度 3D 翻面（16 号 §2 / 24 号 §5） ---------- */
+.card-group{margin-bottom:calc(18px * var(--tz))}
+.card-group > header{display:flex; align-items:baseline; gap:8px; margin-bottom:calc(8px * var(--tz))}
+.card-group > header h2{font-size:calc(16px * var(--tz)); font-weight:800}
+.card-group > header .count{font-size:calc(12px * var(--tz)); color:var(--muted)}
+.cards{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--gap)}
+.mcard{
+  position:relative; height:calc(276px * var(--tz)); min-width:0;
+  perspective:1100px; border-radius:18px;
+  border:1px solid var(--line); background:var(--surface);
+  cursor:pointer; padding:0; text-align:left;
+}
+.mcard:hover{border-color:var(--accent)}
+.mcard-inner{
+  position:relative; display:block; height:100%;
+  transform-style:preserve-3d; -webkit-transform-style:preserve-3d;
+  transition:transform 480ms cubic-bezier(.2,.7,.2,1);
+}
+.mcard[aria-pressed="true"] .mcard-inner{transform:rotateY(180deg)}
+.mface{
+  position:absolute; inset:0; display:flex; flex-direction:column; gap:calc(6px * var(--tz));
+  padding:calc(18px * var(--tz));
+  border-radius:18px; background:var(--surface);
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  overflow:hidden;
+}
+.mface.back{transform:rotateY(180deg); background:var(--accent-soft)}
+.mface .cat{font-size:calc(12px * var(--tz)); color:var(--muted); display:flex; align-items:center; gap:6px}
+.mface .cat::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--dot, var(--accent))}
+.mface .name{font-size:calc(15px * var(--tz)); font-weight:800}
+.mface .value{font-size:calc(30px * var(--tz)); font-weight:800; line-height:1.15}
+.mface .value small{font-size:calc(14px * var(--tz)); font-weight:600; color:var(--muted)}
+.mface .delta{font-size:calc(13px * var(--tz)); color:var(--accent); font-weight:700}
+.mface .delta.flat{color:var(--muted)}
+.mface .foot{margin-top:auto; font-size:calc(12px * var(--tz)); color:var(--muted); line-height:1.7}
+.mface .hint{font-size:calc(12px * var(--tz)); color:var(--accent); font-weight:700}
+.spark{display:block; width:100%; height:calc(78px * var(--tz)); margin:calc(4px * var(--tz)) 0}
+.spark-dates{display:flex; justify-content:space-between; gap:10px; font-size:calc(11px * var(--tz)); color:var(--muted)}
+.mface.back .bname{font-size:calc(14px * var(--tz)); font-weight:800}
+
+/* ---------- 5. 一图秀 ---------- */
+.chart-toolbar{display:flex; flex-wrap:wrap; gap:calc(10px * var(--tz)); align-items:center; margin-bottom:calc(10px * var(--tz))}
+.seg{display:inline-flex; border:1px solid var(--line); border-radius:11px; overflow:hidden; flex-wrap:wrap}
+.seg button{border:0; background:var(--surface); padding:calc(6px * var(--tz)) calc(11px * var(--tz)); min-height:44px; cursor:pointer; font-size:calc(13px * var(--tz)); font-weight:600}
+.seg button[aria-pressed="true"]{background:var(--accent); color:#fff}
+.checks{display:flex; flex-wrap:wrap; gap:calc(10px * var(--tz)); align-items:center}
+.checks label{display:inline-flex; align-items:center; gap:6px; font-size:calc(13px * var(--tz)); min-height:44px; cursor:pointer}
+.checks input{width:18px; height:18px; accent-color:var(--accent)}
+.chart-wrap{overflow-x:auto; border:1px solid var(--line-soft); border-radius:12px; background:var(--surface); padding:calc(8px * var(--tz))}
+.chart-wrap svg{display:block; width:100%; min-width:560px; height:auto}
+.chart-legend{display:flex; flex-wrap:wrap; gap:calc(12px * var(--tz)); margin-top:calc(8px * var(--tz)); font-size:calc(12px * var(--tz)); color:var(--muted)}
+.chart-legend .lg{display:inline-flex; align-items:center; gap:6px}
+.chart-legend .sw{width:14px; height:3px; border-radius:2px; background:var(--c, var(--accent))}
+.empty{padding:calc(16px * var(--tz)); border:1px dashed var(--line); border-radius:12px; color:var(--muted); font-size:calc(14px * var(--tz))}
+.empty strong{color:var(--ink)}
+
+/* ---------- 6. 记录表 / 清单 ---------- */
+.table-wrap{overflow-x:auto; border:1px solid var(--line-soft); border-radius:12px}
+table{border-collapse:collapse; width:100%; font-size:calc(14px * var(--tz)); min-width:520px}
+caption{text-align:left; font-size:calc(13px * var(--tz)); color:var(--muted); padding:calc(6px * var(--tz)) calc(10px * var(--tz))}
+th,td{padding:calc(8px * var(--tz)) calc(10px * var(--tz)); text-align:left; border-bottom:1px solid var(--line-soft); vertical-align:top}
+thead th{background:var(--paper); font-size:calc(13px * var(--tz)); font-weight:800; white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+.tbl-note{font-size:calc(12px * var(--tz)); color:var(--muted); margin-top:6px}
+.scene-block{border:1px solid var(--line); border-radius:var(--radius); padding:calc(12px * var(--tz)) calc(14px * var(--tz)); margin-bottom:var(--gap); background:var(--surface); min-width:0}
+.scene-block h3{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:calc(15px * var(--tz))}
+.scene-block h3 .count{font-size:calc(12px * var(--tz)); color:var(--muted); font-weight:600}
+.scene-list{list-style:none; padding:0; margin:calc(8px * var(--tz)) 0 0; display:grid; gap:calc(8px * var(--tz))}
+.scene-list li{border:1px solid var(--line-soft); border-radius:11px; padding:calc(9px * var(--tz)) calc(11px * var(--tz)); background:var(--paper)}
+.scene-list .row1{display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:calc(13px * var(--tz)); color:var(--muted)}
+.scene-list .note-line{margin:calc(4px * var(--tz)) 0 0; font-size:calc(14px * var(--tz))}
+.aid-block{border:1px solid var(--line); border-radius:var(--radius); padding:calc(12px * var(--tz)) calc(14px * var(--tz)); background:var(--surface); min-width:0}
+.aid-block h3{font-size:calc(15px * var(--tz)); display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.checklist{list-style:none; padding:0; display:grid; gap:calc(8px * var(--tz))}
+.checklist li{display:flex; gap:calc(10px * var(--tz)); align-items:flex-start; border:1px solid var(--line-soft); border-radius:11px; padding:calc(9px * var(--tz)) calc(11px * var(--tz)); background:var(--surface)}
+.checklist input{margin-top:calc(5px * var(--tz)); width:20px; height:20px; accent-color:var(--action); flex:0 0 auto}
+.checklist .qtext{font-size:calc(14px * var(--tz)); font-weight:600}
+.checklist .qsrc{font-size:calc(12px * var(--tz)); color:var(--muted); margin-top:2px; display:block}
+
+/* ---------- 7. 整页视图（32 号；由 assets/patterns 内联） ---------- */
+.pv-scope{--pv-accent:var(--accent);--pv-surface:var(--surface);--pv-page:var(--paper);--pv-ink:var(--ink);--pv-line:var(--line);--pv-scrim:rgba(46,53,59,.36);--pv-tz:var(--tz);--pv-radius:14px;--pv-head:56px}
+.pv-overlay{position:fixed;inset:0;z-index:60;display:flex;background:var(--pv-scrim);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);animation:pv-fade .18s ease-out both}
+.pv-overlay[hidden]{display:none !important}
+.pv-panel{position:absolute;inset:clamp(8px,1.2vw,16px);display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--pv-page);border:1px solid var(--pv-line);border-radius:var(--pv-radius);box-shadow:0 18px 48px rgba(30,25,20,.24);overflow:hidden;animation:pv-rise .2s cubic-bezier(.22,.7,.24,1) both}
+.pv-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;flex-shrink:0;min-height:var(--pv-head);padding:0 12px 0 8px;background:var(--pv-surface);border-bottom:1px solid var(--pv-line)}
+.pv-head-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.pv-head-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pv-crumb{font-size:calc(11px * var(--pv-tz));color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-title{font-size:calc(15px * var(--pv-tz));font-weight:800;color:var(--pv-ink);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-btn{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:calc(13px * var(--pv-tz));min-height:44px;padding:7px 11px;border-radius:9px;cursor:pointer;border:1px solid var(--pv-line);background:var(--pv-surface);color:var(--pv-ink)}
+.pv-btn:hover{border-color:var(--pv-accent);color:var(--pv-accent)}
+.pv-btn-icon{padding:7px 11px}
+.pv-body{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:calc(22px * var(--tz)) clamp(16px,1.6vw,28px) calc(52px * var(--tz))}
+.pv-inner{max-width:1180px;margin:0 auto}
+.pv-section{margin:0 0 calc(24px * var(--tz))}
+.pv-section > h2{font-size:calc(16px * var(--tz));font-weight:800;color:var(--pv-ink);margin:0 0 calc(10px * var(--tz));padding-bottom:8px;border-bottom:1px solid var(--pv-line)}
+.pv-note{font-size:calc(13px * var(--tz));color:var(--muted);line-height:1.8}
+@keyframes pv-fade{from{opacity:0}to{opacity:1}}
+@keyframes pv-rise{from{opacity:0;transform:translateY(10px) scale(.996)}to{opacity:1;transform:none}}
+
+/* 疾病概要（36 号）四段排版：正文/列表/来源行同宽，表格可横向滚动 */
+.dp-lead{font-size:calc(14px * var(--tz)); line-height:1.85; margin:0 0 calc(12px * var(--tz))}
+.dp-points{list-style:none; padding-left:0; margin:0 0 calc(12px * var(--tz))}
+.dp-points li{position:relative; padding-left:18px; font-size:calc(14px * var(--tz)); line-height:1.85}
+.dp-points li::before{content:"·"; position:absolute; left:4px; font-weight:800; color:var(--accent)}
+.dp-groups{display:grid; gap:calc(12px * var(--tz)); margin:0 0 calc(12px * var(--tz))}
+.dp-group{border:1px solid var(--line-soft); border-radius:12px; padding:calc(10px * var(--tz)) calc(13px * var(--tz)); background:var(--surface)}
+.dp-group h4{font-size:calc(14px * var(--tz)); font-weight:800; margin:0 0 6px}
+.dp-exit{border-left:4px solid var(--action); background:#FCF2F0; padding:calc(10px * var(--tz)) calc(13px * var(--tz)); border-radius:0 12px 12px 0; font-size:calc(15px * var(--tz)); font-weight:700; margin:calc(12px * var(--tz)) 0}
+.dp-table-wrap{overflow-x:auto; border:1px solid var(--line-soft); border-radius:12px; margin:0 0 calc(10px * var(--tz))}
+.dp-table{border-collapse:collapse; min-width:640px; width:100%; font-size:calc(13px * var(--tz))}
+.dp-table th,.dp-table td{padding:calc(8px * var(--tz)) calc(10px * var(--tz)); border-bottom:1px solid var(--line-soft); text-align:left; vertical-align:top}
+.dp-table thead th{background:var(--paper); font-weight:800; white-space:nowrap}
+.dp-src{font-size:calc(12px * var(--tz)); color:var(--muted); line-height:1.85; border-top:1px dotted var(--line); padding-top:calc(8px * var(--tz))}
+
+/* ---------- 8. 响应式（390 / 1440 都要过） ---------- */
+@media (max-width:900px){
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .grid3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .grid2,.grid3,.sidebyside{grid-template-columns:minmax(0,1fr)}
+  .pv-panel{inset:0;border-radius:0;border:0}
+  .brand-name{font-size:calc(15px * var(--tz))}
+  .statusline{flex:1 1 100%; order:3}
+  .mface .value{font-size:calc(26px * var(--tz))}
+}
+@media (max-width:420px){
+  .mcard{height:calc(268px * var(--tz))}
+}
+
+/* ---------- 9. 减少动效：不位移，但终态必须完全可见 ---------- */
+@media (prefers-reduced-motion: reduce){
+  .pv-overlay,.pv-panel{animation:none !important}
+  .pv-overlay{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .mcard-inner{transition:none !important}
+  .chart-wrap svg path.trend{stroke-dasharray:none !important; stroke-dashoffset:0 !important}
+  .chart-wrap .pt, .chart-wrap .ev{animation:none !important; opacity:1 !important}
+}
+</style>
+</head>
+<body>
+<div class="wb-root pv-scope" id="root" data-font="large" data-demo="true" data-motion="auto">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <ellipse cx="24" cy="13" rx="8" ry="12" fill="#A4443C"/>
+        <ellipse cx="24" cy="13" rx="8" ry="12" fill="#C08268" transform="rotate(72 24 24)"/>
+        <ellipse cx="24" cy="13" rx="8" ry="12" fill="#3A5A78" transform="rotate(144 24 24)"/>
+        <ellipse cx="24" cy="13" rx="8" ry="12" fill="#7C97AE" transform="rotate(216 24 24)"/>
+        <ellipse cx="24" cy="13" rx="8" ry="12" fill="#C9A227" transform="rotate(288 24 24)"/>
+        <circle cx="24" cy="24" r="6" fill="#FAF7F0"/>
+      </svg>
+      <span class="brand-name">小夜宝 ChoroPal</span>
+      <span class="chip" id="versionChip">v0.1.0</span>
+      <span class="chip demo" id="demoChip">演示数据 · 虚构</span>
+    </div>
+    <p class="statusline" id="statusline">正在载入演示档案…</p>
+    <div class="top-actions">
+      <span class="prof-wrap">
+        <label for="profileSelect">当前档案</label>
+        <select class="btn" id="profileSelect"></select>
+      </span>
+      <button class="btn" type="button" id="btnFont" aria-pressed="true" aria-label="字号：当前为大字档，点击切到特大">字号：大字</button>
+      <button class="btn" type="button" id="btnPrimerTop" data-primer-open data-primer-entry="top"
+        aria-label="疾病概要：无脉络膜症是什么？含定义、医学资料规范和指南情况、目前治疗全景概要、发展趋势四段">?</button>
+      <button class="btn" type="button" id="btnSettings">设置</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="工作台页签"></nav>
+
+  <main class="view" id="main" tabindex="-1"></main>
+
+  <footer class="view" style="padding-top:0">
+    <p class="meta">
+      小夜宝 ChoroPal v0.1.0 · 原型（<span id="footVersion">v0.1.0</span>）· 演示数据全部虚构，不含任何真实病历 ·
+      本台不诊断、不处置、不预测；需要判断的一句是：「这一句需要问你的医生」。
+    </p>
+  </footer>
+</div>
+
+<!-- 本地数据（同目录，file:// 可读；无任何网络请求） -->
+<script src="demo-data.js"></script>
+<script src="primer-data.js"></script>
+
+<script>
+"use strict";
+/* ---------- 一、基础工具 ---------- */
+const VERSION = '0.1.0';
+const DEMO = window.CHM_DEMO;
+const PRIMER = window.DISEASE_PRIMER;
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+const fmtNum = (v, digits) => (v == null ? '—' : Number(v).toFixed(digits == null ? 2 : digits).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1'));
+const fmtDate = (d) => String(d || '').replace(/-/g, '/');
+const todayISO = '2026-11-25';                 /* 原型「今天」固定，避免每次打开数字都变 */
+const dayDiff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+const byDate = (a, b) => String(a.date).localeCompare(String(b.date));
+
+const state = {
+  tab: 'dash',
+  profileKey: DEMO.defaultProfile,
+  font: 'large',              /* standard | large | xlarge —— 默认大字 */
+  motion: 'auto',             /* auto | reduce */
+  includeAids: false,         /* ③ → ④ 的联动开关 */
+  chart: { range: 'all', sel: new Set(), events: true },
+  flipped: new Set(),
+  careChecked: new Set()
+};
+
+const FONT_STEPS = { standard: 1, large: 1.15, xlarge: 1.32 };
+const FONT_LABEL = { standard: '标准', large: '大字', xlarge: '特大' };
+const sceneLabel = (id) => (DEMO.sceneDict.find((s) => s.id === id) || {}).label || id;
+const outcomeLabel = (id) => (DEMO.sceneOutcomes.find((s) => s.id === id) || {}).label || id;
+const aidCatLabel = (id) => (DEMO.aidCategories.find((s) => s.id === id) || {}).label || id;
+const profile = () => DEMO.profiles.find((p) => p.key === state.profileKey) || DEMO.profiles[0];
+
+/* ---------- 二、数据 → 视图模型（事实层 → 可比组 → 读模型） ---------- */
+function catalogItem(code) {
+  for (const g of DEMO.metricCatalog) {
+    const hit = g.items.find((i) => i.code === code);
+    if (hit) return Object.assign({ categoryId: g.categoryId, categoryLabel: g.categoryLabel }, hit);
+  }
+  return { code, label: code, short: code, unit: '', categoryId: 'other', categoryLabel: '其他已记录指标' };
+}
+
+/** 一图秀与指标卡共用序列：同设备同方法才成一条线；跨设备另存 excluded */
+function buildSeries(p) {
+  const series = [];
+  const excluded = [];
+  const make = (src, colorOD, colorOS) => {
+    const cat = catalogItem(src.code);
+    return {
+      id: src.id, code: src.code, label: src.label || cat.label, short: cat.short, unit: src.unit,
+      eye: src.eye, device: src.device, comparableGroup: src.comparableGroup,
+      categoryId: cat.categoryId, categoryLabel: cat.categoryLabel,
+      cat: cat.cat || (cat.categoryId === 'field' ? 'field' : 'va'),
+      color: src.eye === 'OS' ? colorOS : colorOD,
+      points: (src.points || []).slice().sort(byDate)
+    };
+  };
+  for (const s of (p.centralVision || [])) series.push(make(s, 'var(--s-od)', 'var(--s-os)'));
+  for (const s of (p.visualField || [])) {
+    const item = make(s, 'var(--s-fod)', 'var(--s-fos)');
+    if (s.comparableGroup === 'HVF-30-2') series.push(item);
+    else excluded.push(Object.assign(item, { crossDeviceNote: s.crossDeviceNote || '' }));
+  }
+  return { series, excluded };
+}
+
+/** 指标卡读模型：最近值 / 较前次（同可比组）/ 次数 / 最近日期 / 来源 */
+function cardModel(series) {
+  const pts = series.points;
+  const last = pts[pts.length - 1] || null;
+  const prev = pts[pts.length - 2] || null;
+  let deltaText = '暂无可比较的前次记录', flat = true;
+  if (last && prev) {
+    const delta = Number(last.value) - Number(prev.value);
+    const abs = Math.abs(delta);
+    const d = series.cat === 'va' ? abs.toFixed(2) : abs.toFixed(1);
+    if (abs < 1e-9) { deltaText = '与前次相同'; flat = true; }
+    else {
+      deltaText = (delta > 0 ? '+' : '−') + d + ' ' + (series.unit || '') + ' · 较前次（' + fmtDate(prev.date) + '）';
+      flat = false;   /* 只报差值，不写「好转/恶化」判断 */
+    }
+  }
+  return { last, prev, deltaText, flat, count: pts.length };
+}
+
+/* ---------- 三、一图秀（16 号 R1–R12） ---------- */
+function seriesInRange(series, range) {
+  if (range === 'all') return series.slice();
+  const days = range === '1y' ? 365 : 1095;
+  const cut = Date.parse(todayISO) - days * 86400000;
+  return series.map((s) => Object.assign({}, s, {
+    points: s.points.filter((pt) => Date.parse(pt.date) >= cut)
+  }));
+}
+
+function chartRender() {
+  const p = profile();
+  const built = buildSeries(p);
+  const excluded = built.excluded;
+  const list = seriesInRange(built.series, state.chart.range);
+  const selected = list.filter((s) => state.chart.sel.has(s.id));
+  const wrap = $('#chart-body');
+  if (!wrap) return;
+
+  if (!selected.length) {
+    wrap.innerHTML = '<div class="empty">还没有勾选要显示的指标。勾上「中心视力」或「视野」里的任意一项，就能看到时间轴。</div>';
+    return;
+  }
+  const withPoints = selected.filter((s) => s.points.length > 0);
+  if (!withPoints.length) {
+    wrap.innerHTML = '<div class="empty"><strong>这个时间窗里没有所选指标。</strong><br>换一个时间范围，或先补一次检查记录。</div>';
+    return;
+  }
+
+  const allDates = withPoints.reduce((acc, s) => acc.concat(s.points.map((pt) => Date.parse(pt.date))), []);
+  let t0 = Math.min.apply(null, allDates), t1 = Math.max.apply(null, allDates);
+  if (t1 === t0) { t0 -= 86400000 * 30; t1 += 86400000 * 30; }
+
+  const W = 760, H = 300, L = 52, R = 24, TOP_EVENT = 34, PLOT_T = 62, PLOT_B = 232;
+  const x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+  const events = (p.events || []).filter((e) => {
+    const t = Date.parse(e.date);
+    return t >= t0 - 1 && t <= t1 + 1;
+  });
+
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="'
+    + esc('多指标时间轴：每条线按该指标全部记录范围单独缩放，不代表不同指标数值可比；同一指标换设备则不连线。')
+    + '" preserveAspectRatio="xMinYMid meet">';
+  svg += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#FFFFFF"/>';
+
+  if (state.chart.events && events.length) {
+    svg += '<line x1="' + L + '" y1="' + TOP_EVENT + '" x2="' + (W - R) + '" y2="' + TOP_EVENT + '" stroke="#EAE4D8"/>';
+    events.forEach((e) => {
+      const cx = x(Date.parse(e.date));
+      svg += '<g class="ev"><title>' + esc(e.label + ' · ' + fmtDate(e.date)) + '</title>';
+      svg += '<rect x="' + (cx - 3.5) + '" y="' + (TOP_EVENT - 9) + '" width="7" height="7" rx="1.4" transform="rotate(45 ' + cx + ' ' + (TOP_EVENT - 5.5) + ')" fill="'
+        + (e.kind === 'plan' ? '#C9A227' : '#3A5A78') + '"/></g>';
+    });
+    svg += '<text x="' + L + '" y="' + (TOP_EVENT - 14) + '" font-size="11" fill="#5A646D">检查/复诊事件（独立泳道，不压在曲线上）</text>';
+  }
+
+  for (let i = 0; i <= 4; i++) {
+    const y = PLOT_T + (PLOT_B - PLOT_T) * (i / 4);
+    svg += '<line x1="' + L + '" y1="' + y + '" x2="' + (W - R) + '" y2="' + y + '" stroke="#F0EBE0"/>';
+  }
+  svg += '<line x1="' + L + '" y1="' + PLOT_B + '" x2="' + (W - R) + '" y2="' + PLOT_B + '" stroke="#D8D1C2"/>';
+  const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  svg += '<text x="' + L + '" y="' + (PLOT_B + 18) + '" font-size="11" fill="#5A646D">' + ymd(new Date(t0)) + '</text>';
+  svg += '<text x="' + (W - R) + '" y="' + (PLOT_B + 18) + '" font-size="11" fill="#5A646D" text-anchor="end">' + ymd(new Date(t1)) + '</text>';
+  svg += '<text x="' + L + '" y="' + (PLOT_T - 16) + '" font-size="11" fill="#5A646D">每条线按该指标全部记录范围缩放，纵向高度不可相互比较</text>';
+
+  const labelSlots = [];
+  withPoints.forEach((s, si) => {
+    const all = s.points.map((pt) => Number(pt.value));
+    const lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+    const span = (hi - lo) || Math.max(Math.abs(hi) * 0.08, 1);
+    const y = (v) => PLOT_B - ((Number(v) - lo) / span) * (PLOT_B - PLOT_T);
+    const coords = s.points.map((pt) => ({ x: x(Date.parse(pt.date)), y: y(pt.value), pt }));
+
+    if (coords.length > 1) {
+      const d = coords.map((c, i) => (i ? 'L' : 'M') + c.x.toFixed(1) + ' ' + c.y.toFixed(1)).join(' ');
+      svg += '<path class="trend" d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"'
+        + ' pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1;animation:chm-draw 900ms ' + (si * 60) + 'ms ease-out forwards"/>';
+    }
+    coords.forEach((c, i) => {
+      const last = i === coords.length - 1;
+      svg += '<circle class="pt" cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + (last ? 5.2 : 3.6) + '"'
+        + ' fill="' + s.color + '" stroke="#fff" stroke-width="2" style="animation:chm-fade 400ms ' + (300 + i * 45) + 'ms both">'
+        + '<title>' + esc(s.label + '：' + fmtNum(c.pt.value) + ' ' + s.unit + ' · ' + fmtDate(c.pt.date) + '（' + s.device + '）') + '</title></circle>';
+    });
+    if (coords.length) {
+      const c = coords[coords.length - 1];
+      const dy = (si % 2 === 0 ? -10 : 18);
+      const anchor = c.x > W - R - 52 ? 'end' : 'start';
+      labelSlots.push({ x: c.x + (anchor === 'end' ? -4 : 6), y: c.y + dy, anchor, text: fmtNum(c.pt.value) + ' ' + s.unit });
+    }
+  });
+  labelSlots.forEach((l) => {
+    svg += '<text x="' + l.x.toFixed(1) + '" y="' + l.y.toFixed(1) + '" font-size="12" font-weight="700" fill="#2E353B" text-anchor="' + l.anchor + '">' + esc(l.text) + '</text>';
+  });
+  svg += '</svg>';
+
+  const legend = withPoints.map((s) => {
+    const vals = s.points.map((pt) => Number(pt.value));
+    const lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    const one = s.points.length === 1 ? ' · 只有 1 次记录，暂不连线' : '';
+    return '<span class="lg"><span class="sw" style="--c:' + s.color + '"></span>' + esc(s.label)
+      + '（' + esc(s.unit) + '，全期 ' + fmtNum(lo) + '–' + fmtNum(hi) + one + '）</span>';
+  }).join('');
+
+  const crossDevice = excluded.length
+    ? '<p class="tbl-note">另有 ' + excluded.length + ' 组不同设备/不同方法的记录（'
+      + excluded.map((e) => esc(e.device)).join('、') + '）——<strong>不与上面的线连线</strong>：'
+      + '量纲和设备都不同，连起来会被读成「一起变化」。它们只在「视野与中心视力」页单独成组显示。</p>'
+    : '';
+
+  wrap.innerHTML = '<div class="chart-wrap">' + svg + '</div><div class="chart-legend">' + legend + '</div>' + crossDevice;
+  if (isReduced()) forceChartFinal();
+}
+
+function forceChartFinal() {
+  $$('#chart-body path.trend').forEach((p) => { p.style.strokeDasharray = 'none'; p.style.strokeDashoffset = '0'; p.style.animation = 'none'; });
+  $$('#chart-body .pt, #chart-body .ev').forEach((c) => { c.style.animation = 'none'; c.style.opacity = '1'; });
+}
+
+(function injectFrames() {
+  const st = document.createElement('style');
+  st.textContent = '@keyframes chm-draw{to{stroke-dashoffset:0}}@keyframes chm-fade{from{opacity:0}to{opacity:1}}';
+  document.head.appendChild(st);
+})();
+
+/* ---------- 四、看板 ---------- */
+function renderDash() {
+  const p = profile();
+  const built = buildSeries(p);
+  const series = built.series;
+  const daysSince = Math.max(dayDiff(p.visit.last, todayISO), 0);
+  const daysTo = dayDiff(todayISO, p.visit.next);
+  const lastScene = (p.scenes || []).slice().sort(byDate).pop();
+  const bestVA = series.filter((s) => s.categoryId === 'central' && s.points.length)
+    .map((s) => ({ s, v: Number(s.points[s.points.length - 1].value) }))
+    .sort((a, b) => a.v - b.v)[0];
+  const latestVF = series.filter((s) => s.categoryId === 'field' && s.points.length)[0];
+
+  let html = '<div class="page-head"><h1>看板</h1><span class="sub">' + esc(p.label) + ' · 演示数据</span></div>';
+
+  html += '<section class="card"><div class="statuscard">'
+    + '<div><div class="eyebrow">随访状态卡 · 距下次复查</div>'
+    + '<div class="bignum">第 ' + daysSince + ' 天<small>（距最近一次检查）</small></div>'
+    + '<div class="meta">最近：' + fmtDate(p.visit.last) + '（' + esc(p.visit.lastLabel) + '）</div></div>'
+    + '<div class="now"><div class="eyebrow">现状行</div>'
+    + '<p style="margin:6px 0 0"><strong>' + esc(p.person.ageBand) + '</strong> · ' + esc(p.person.geneNote) + '</p>'
+    + '<p class="meta" style="margin:6px 0 0">下次：' + fmtDate(p.visit.next) + '（' + esc(p.visit.nextLabel) + '），距今 '
+    + (daysTo >= 0 ? daysTo + ' 天' : '已过期') + '</p>'
+    + '<div class="exit-row">'
+    + '<button class="btn primary" type="button" data-goto="vision">看视野与中心视力 →</button>'
+    + '<button class="btn" type="button" data-primer-open data-primer-entry="home"'
+    + ' aria-label="疾病概要：无脉络膜症是什么？含四段内容">疾病概要：无脉络膜症是什么？</button>'
+    + '</div></div></div>'
+    + '<p class="meta" style="margin-top:12px">天数由档案里的锚点日期派生，不手填；演示档案的「今天」固定为 ' + fmtDate(todayISO) + '。</p>'
+    + '</section>';
+
+  html += '<section class="card"><h2>两列并置：最近的感受记录与最近的检查记录</h2>'
+    + '<p class="note" style="margin:8px 0">左列是你自己记的场景，右列是检查单上的数值。放在一起是为了复诊时说得清，'
+    + '<strong>不代表两者有因果关系，也不表示谁好谁坏</strong>。</p>'
+    + '<div class="sidebyside">'
+    + '<section><div class="col-tag">感受面 · 最近一条场景记录</div>'
+    + (lastScene
+      ? '<p style="margin:0"><strong>' + esc(sceneLabel(lastScene.scene)) + '</strong> · ' + esc(outcomeLabel(lastScene.outcome))
+        + ' · ' + fmtDate(lastScene.date) + '</p><p class="meta" style="margin:4px 0 0">' + esc(lastScene.note) + '</p>'
+      : '<p class="meta" style="margin:0">这个档案还没有场景记录。</p>')
+    + '<p class="meta" style="margin:8px 0 0">共 ' + (p.scenes || []).length + ' 条场景记录（三类场景分开计，不做综合评分）。</p></section>'
+    + '<section><div class="col-tag">指标面 · 最近一次检查</div>'
+    + (bestVA
+      ? '<p style="margin:0">较好眼中心视力：<strong>' + fmtNum(bestVA.v) + ' ' + esc(bestVA.s.unit) + '</strong></p>'
+        + '<p class="meta" style="margin:4px 0 0">' + esc(bestVA.s.label) + ' · ' + fmtDate(bestVA.s.points[bestVA.s.points.length - 1].date)
+        + ' · ' + esc(bestVA.s.device) + '</p>'
+      : '<p class="meta" style="margin:0">还没有中心视力记录。</p>')
+    + (latestVF
+      ? '<p style="margin:8px 0 0">视野（' + esc(latestVF.eye) + '）：<strong>' + fmtNum(latestVF.points[latestVF.points.length - 1].value)
+        + ' ' + esc(latestVF.unit) + '</strong></p><p class="meta" style="margin:4px 0 0">' + esc(latestVF.device) + ' · 不同设备不与中心视力同轴比较</p>'
+      : '<p class="meta" style="margin:8px 0 0">还没有视野记录。</p>')
+    + '</section></div></section>';
+
+  html += '<section aria-label="指标卡">';
+  for (const g of DEMO.metricCatalog) {
+    const items = series.filter((s) => s.categoryId === g.categoryId);
+    if (!items.length) continue;
+    html += '<div class="card-group"><header><h2>' + esc(g.categoryLabel) + '</h2>'
+      + '<span class="count">' + items.length + ' 项 · ' + items.filter((i) => i.points.length).length + ' 项有记录</span></header>'
+      + '<div class="cards">' + items.map(cardHtml).join('') + '</div></div>';
+  }
+  html += '</section>';
+
+  html += '<section class="card" id="onechart"><h2>一图秀 · 多指标时间轴</h2>'
+    + '<p class="note" style="margin:8px 0">每条线按<strong>该指标全部记录</strong>的范围缩放，纵向高度不代表不同指标之间可比；'
+    + '同一指标换设备/换方法就<strong>不连线</strong>；只有 1 次记录时不连线。</p>'
+    + '<div class="chart-toolbar">'
+    + '<div class="seg" role="group" aria-label="时间范围">'
+    + ['1y', '3y', 'all'].map((r) => '<button type="button" data-range="' + r + '" aria-pressed="' + (state.chart.range === r) + '">'
+      + ({ '1y': '近 1 年', '3y': '近 3 年', all: '全部' }[r]) + '</button>').join('')
+    + '</div>'
+    + '<div class="checks" role="group" aria-label="选择指标（最多 4 条）">'
+    + series.map((s) => '<label><input type="checkbox" data-series="' + esc(s.id) + '"'
+      + (state.chart.sel.has(s.id) ? ' checked' : '') + '> ' + esc(s.short) + '</label>').join('')
+    + '</div>'
+    + '<div class="checks"><label><input type="checkbox" id="toggleEvents"' + (state.chart.events ? ' checked' : '') + '> 检查/复诊事件</label></div>'
+    + '</div>'
+    + '<div id="chart-body"></div>'
+    + '</section>';
+
+  $('#main').innerHTML = html;
+  chartRender();
+}
+
+function cardHtml(s) {
+  const m = cardModel(s);
+  const flipped = state.flipped.has(s.id);
+  const on = flipped ? 'true' : 'false', off = flipped ? 'false' : 'true';
+  const front = '<span class="mface front" aria-hidden="' + on + '"' + (flipped ? ' inert' : '') + '>'
+    + '<span class="cat" style="--dot:' + s.color + '">' + esc(s.categoryLabel) + '</span>'
+    + '<span class="name">' + esc(s.label) + '</span>'
+    + (m.last
+      ? '<span class="value">' + fmtNum(m.last.value) + ' <small>' + esc(s.unit) + '</small></span>'
+        + '<span class="delta' + (m.flat ? ' flat' : '') + '">' + esc(m.deltaText) + '</span>'
+        + '<span class="foot">已核对记录 ' + m.count + ' 次 · 最近 ' + fmtDate(m.last.date) + '<br>'
+        + esc(s.device) + ' · ' + esc(m.last.source || '来源待补') + '</span>'
+      : '<span class="value">— <small>还没有记录</small></span>'
+        + '<span class="foot">这个可比组还没有任何一次记录；有记录后这里显示最近值与较前次差值。</span>')
+    + '<span class="hint">点卡片看趋势 →</span></span>';
+  const back = '<span class="mface back" aria-hidden="' + off + '"' + (flipped ? '' : ' inert') + '>'
+    + '<span class="bname">' + esc(s.label) + ' · ' + esc(s.unit) + '</span>'
+    + (m.count > 1 ? sparkHtml(s)
+      : (m.count === 1
+        ? '<span class="meta">只有 1 次记录（' + fmtDate(m.last.date) + '，' + fmtNum(m.last.value) + ' ' + esc(s.unit) + '），暂不连线。</span>'
+        : '<span class="meta">还没有记录，暂无趋势。</span>'))
+    + '<span class="foot">' + esc(s.device) + '<br>'
+    + (m.count ? '首末：' + fmtDate(s.points[0].date) + ' → ' + fmtDate(s.points[s.points.length - 1].date) : '')
+    + '<br>只画已记录的原始点，不补 0、不外推、不预测。</span>'
+    + '<span class="hint">再点一次回到最近值</span></span>';
+  return '<div class="mcard" role="button" tabindex="0" data-card="' + esc(s.id) + '" aria-pressed="' + flipped + '"'
+    + ' aria-roledescription="可翻面的指标卡" aria-label="'
+    + esc(s.label + '，' + (m.last ? '最近值 ' + fmtNum(m.last.value) + ' ' + s.unit : '还没有记录') + '，点击看趋势') + '">'
+    + '<span class="mcard-inner">' + front + back + '</span></div>';
+}
+
+function sparkHtml(s) {
+  const vals = s.points.map((pt) => Number(pt.value));
+  const lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  const span = (hi - lo) || Math.max(Math.abs(hi) * 0.08, 1);
+  const W = 300, H = 76, P = 12, n = s.points.length;
+  const coords = s.points.map((pt, i) => ({
+    x: P + (i / Math.max(n - 1, 1)) * (W - P * 2),
+    y: (H - P) - ((Number(pt.value) - lo) / span) * (H - P * 2)
+  }));
+  const d = coords.map((c, i) => (i ? 'L' : 'M') + c.x.toFixed(1) + ' ' + c.y.toFixed(1)).join(' ');
+  return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMinYMid meet" role="img" aria-label="'
+    + esc(s.label + ' 最近 ' + n + ' 次记录') + '">'
+    + '<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+    + coords.map((c, i) => '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="3.6" fill="' + s.color + '"><title>'
+      + esc(fmtDate(s.points[i].date) + '：' + fmtNum(s.points[i].value) + ' ' + s.unit) + '</title></circle>').join('')
+    + '</svg><span class="spark-dates"><span>' + esc(fmtDate(s.points[0].date)) + '</span><span>'
+    + esc(fmtDate(s.points[n - 1].date)) + '</span></span>';
+}
+
+/* ---------- 五、① 视野与中心视力（分轨 + 可比组） ---------- */
+function renderVision() {
+  const p = profile();
+  const built = buildSeries(p);
+  const series = built.series, excluded = built.excluded;
+  let html = '<div class="page-head"><h1>视野与中心视力</h1><span class="sub">两条轨分开记，跨设备不连线</span></div>'
+    + '<p class="note"><strong>为什么分轨：</strong>视野（例如 Humphrey 30-2 的 MD）与中心视力（例如 ETDRS 灯箱的 logMAR）'
+    + '是不同检查、不同设备、不同量纲的数值；放在同一条线上会被读成「一起变好 / 一起变差」。'
+    + '本页按<strong>可比组</strong>成组显示：同设备同方法才连线，换设备就另起一组并写出原因。</p>';
+
+  for (const g of DEMO.metricCatalog) {
+    const items = series.filter((s) => s.categoryId === g.categoryId);
+    if (!items.length) continue;
+    html += '<section class="card"><h2>' + esc(g.categoryLabel) + '</h2>'
+      + '<div class="table-wrap"><table><caption>' + esc(g.categoryLabel) + '：共 ' + items.length
+      + ' 个可比组（同设备同方法）· 每条记录可点开来源</caption>'
+      + '<thead><tr><th scope="col">可比组</th><th scope="col">眼别</th><th scope="col">记录（日期 / 数值 / 来源）</th></tr></thead><tbody>';
+    for (const s of items) {
+      html += '<tr><td><strong>' + esc(s.device) + '</strong><br><span class="meta">' + esc(s.label)
+        + ' · 单位 ' + esc(s.unit) + '</span></td><td>' + esc(s.eye) + '</td><td>'
+        + (s.points.length
+          ? '<ul style="margin:0;padding-left:1.1em">' + s.points.map((pt) =>
+            '<li>' + fmtDate(pt.date) + ' · <strong>' + fmtNum(pt.value) + ' ' + esc(s.unit) + '</strong> · '
+            + '<button class="btn small ghost" type="button" data-record="' + esc(s.id) + '" data-date="' + esc(pt.date) + '">来源</button></li>').join('') + '</ul>'
+          : '<span class="meta">这个可比组还没有记录。</span>')
+        + '</td></tr>';
+    }
+    html += '</tbody></table></div></section>';
+  }
+
+  if (excluded.length) {
+    html += '<section class="card"><h2>不同设备的记录：单独成组，不与上面连线</h2>';
+    excluded.forEach((s) => {
+      html += '<div class="scene-block"><h3>' + esc(s.label) + '<span class="count">' + esc(s.device) + '</span></h3>'
+        + '<p class="meta" style="margin:6px 0">' + esc(s.crossDeviceNote) + '</p>'
+        + '<ul style="margin:0;padding-left:1.1em">' + s.points.map((pt) =>
+          '<li>' + fmtDate(pt.date) + ' · <strong>' + fmtNum(pt.value) + ' ' + esc(s.unit) + '</strong> · '
+          + '<button class="btn small ghost" type="button" data-record="' + esc(s.id) + '" data-date="' + esc(pt.date) + '">来源</button></li>').join('')
+        + '</ul></div>';
+    });
+    html += '</section>';
+  }
+
+  html += '<p class="tbl-note">口径提醒：本页只照抄检查单上的原值与单位，不改写、不换算、不合并；'
+    + '日期以检查日期为准，报告日期不同时以来源页里的说明为准。</p>';
+  $('#main').innerHTML = html;
+}
+
+/* ---------- 六、② 夜行与暗适应场景（三类场景，不做评分） ---------- */
+function renderScenes() {
+  const p = profile();
+  const scenes = (p.scenes || []).slice().sort(byDate).reverse();
+  let html = '<div class="page-head"><h1>夜行与暗适应场景</h1><span class="sub">按场景记，不折算成分数</span></div>'
+    + '<p class="note"><strong>这里没有「视力评分」。</strong>同一个人在同一天，走熟悉的路和走陌生的路完全不是一回事；'
+    + '所以本页只按三类场景分别记录每次发生了什么（<strong>可以应付 / 吃力 / 放弃原计划</strong>），'
+    + '不做综合分级、不折算分值、不排名。</p>'
+    + '<p><button class="btn" type="button" disabled aria-describedby="sceneAddWhy">＋ 记一条场景</button> '
+    + '<span class="meta" id="sceneAddWhy">原型不保存数据，这一版没有开放新增；正式版本接入本机记录后开放。</span></p>';
+
+  for (const dict of DEMO.sceneDict) {
+    const list = scenes.filter((s) => s.scene === dict.id);
+    html += '<section class="scene-block"><h3>' + esc(dict.label) + '<span class="count">' + list.length + ' 条</span></h3>'
+      + '<p class="meta" style="margin:4px 0 0">' + esc(dict.hint) + '</p>';
+    if (!list.length) html += '<p class="meta" style="margin:8px 0 0">这一类还没有记录。</p>';
+    else {
+      html += '<ul class="scene-list">' + list.map((s) =>
+        '<li><div class="row1"><span class="badge' + (s.outcome === 'gaveup' ? ' warn' : (s.outcome === 'cope' ? ' ok' : '')) + '">'
+        + esc(outcomeLabel(s.outcome)) + '</span><span>' + fmtDate(s.date) + '</span><span>' + esc(s.company) + '</span>'
+        + (s.aids && s.aids.length ? '<span>用了：' + esc(s.aids.join(' / ')) + '</span>' : '<span>没用辅具</span>')
+        + '</div><p class="note-line">' + esc(s.note) + '</p></li>').join('') + '</ul>';
+    }
+    html += '</section>';
+  }
+
+  html += '<section class="card"><h2>三类场景的条数（只数次数，不排序）</h2>'
+    + '<div class="table-wrap"><table><caption>演示档案：' + esc(p.label) + '</caption>'
+    + '<thead><tr><th scope="col">场景</th><th scope="col">可以应付</th><th scope="col">吃力</th><th scope="col">放弃原计划</th><th scope="col">合计</th></tr></thead><tbody>'
+    + DEMO.sceneDict.map((d) => {
+      const list = scenes.filter((s) => s.scene === d.id);
+      const c = (o) => list.filter((s) => s.outcome === o).length;
+      return '<tr><td>' + esc(d.label) + '</td><td>' + c('cope') + '</td><td>' + c('hard') + '</td><td>' + c('gaveup') + '</td><td>' + list.length + '</td></tr>';
+    }).join('')
+    + '</tbody></table></div>'
+    + '<p class="tbl-note">这张表只用于复诊时说清「哪类场景最影响生活」，不做综合评分，也不与视力数值合成任何指标。</p></section>';
+  $('#main').innerHTML = html;
+}
+
+/* ---------- 七、③ 辅具与阅读方式（独立清单 + 与就诊准备联动） ---------- */
+function renderAids() {
+  const p = profile();
+  const aids = p.aids || [];
+  const modes = p.readingModes || [];
+  let html = '<div class="page-head"><h1>辅具与阅读方式</h1><span class="sub">类型 · 使用场景 · 效果自述</span></div>'
+    + '<p class="note"><strong>两条清单分开记。</strong>「辅具」记的是买了/领了什么、在什么场景用、自己觉得效果如何；'
+    + '「阅读方式」记的是现在实际怎么读——这两件事经常不一致（买得起不一定用得上），所以不合并成一条。</p>';
+
+  for (const cat of DEMO.aidCategories) {
+    const list = aids.filter((a) => a.category === cat.id);
+    html += '<section class="aid-block" style="margin-bottom:var(--gap)"><h3>' + esc(cat.label)
+      + '<span class="badge">' + list.length + ' 件</span></h3>';
+    if (!list.length) html += '<p class="meta" style="margin:8px 0 0">这一类还没有记录。</p>';
+    else {
+      html += '<div class="table-wrap" style="margin-top:8px"><table><thead><tr>'
+        + '<th scope="col">类型</th><th scope="col">使用场景</th><th scope="col">效果自述</th><th scope="col">开始使用</th></tr></thead><tbody>'
+        + list.map((a) => '<tr><td><strong>' + esc(a.type) + '</strong></td><td>' + esc(a.scene) + '</td><td>'
+          + esc(a.effectNote) + '</td><td>' + esc(a.since) + '</td></tr>').join('')
+        + '</tbody></table></div>';
+    }
+    html += '</section>';
+  }
+
+  html += '<section class="card"><h2>阅读方式</h2>'
+    + (modes.length
+      ? '<div class="table-wrap"><table><thead><tr><th scope="col">场景</th><th scope="col">现在怎么读</th><th scope="col">自述效果</th></tr></thead><tbody>'
+        + modes.map((m) => '<tr><td><strong>' + esc(m.mode) + '</strong></td><td>' + esc(m.detail) + '</td><td>' + esc(m.effectNote) + '</td></tr>').join('')
+        + '</tbody></table></div>'
+      : '<p class="meta">还没有记录阅读方式。</p>')
+    + '<p class="tbl-note">阅读方式是本人自述，不是能力评估；换设备、换字号、换环境都可能改变效果。</p>'
+    + '<div style="margin-top:calc(12px * var(--tz))">'
+    + '<button class="btn primary" type="button" id="btnAidsToCare">把辅具清单带进就诊准备 →</button>'
+    + '<span class="meta" style="margin-left:8px">'
+    + (state.includeAids ? '已带进（' + aids.filter((a) => a.active).length + ' 件在用）' : '会把「在用」的辅具事项加到就诊准备页')
+    + '</span></div></section>';
+  $('#main').innerHTML = html;
+}
+
+/* ---------- 八、④ 就诊与遗传咨询准备 ---------- */
+function renderCare() {
+  const p = profile();
+  const cp = p.carePrep || { visitQuestions: [], geneticQuestions: [], bringFiles: [] };
+  const aids = (p.aids || []).filter((a) => a.active);
+  let html = '<div class="page-head"><h1>就诊与遗传咨询准备</h1><span class="sub">把要问的、要带的排成一张纸</span></div>'
+    + '<p class="note"><strong>这一页不是医嘱。</strong>它只是把本台里已有的记录，折成复诊时能照着念的问题清单；'
+    + '每个问题后面标了它来自哪一条记录，方便医生追问时当场翻回去。'
+    + (state.includeAids ? '<br><strong>已带上辅具事项</strong>（来自「辅具与阅读方式」页）。' : '') + '</p>';
+
+  html += '<section class="card"><h2>要问医生的问题（' + cp.visitQuestions.length + ' 条）</h2>'
+    + '<ul class="checklist">' + cp.visitQuestions.map((q) => {
+      const on = state.careChecked.has(q.id);
+      return '<li><input type="checkbox" id="chk-' + esc(q.id) + '"' + (on ? ' checked' : '') + ' data-care="' + esc(q.id) + '">'
+        + '<label for="chk-' + esc(q.id) + '"><span class="qtext">' + esc(q.text) + '</span>'
+        + '<span class="qsrc">' + esc(q.sourceNote) + '</span></label></li>';
+    }).join('') + '</ul>'
+    + '<p class="tbl-note">勾选只是在本页做标记，原型不保存；正式版本会随档案保存，并在打印/导出时带上。</p></section>';
+
+  if (state.includeAids) {
+    html += '<section class="card"><h2>辅具事项（来自 ③ 页，' + aids.length + ' 件在用）</h2>'
+      + '<ul class="dp-points">' + aids.map((a) => '<li><strong>' + esc(a.type) + '</strong>（' + esc(aidCatLabel(a.category)) + '）：'
+        + esc(a.scene) + '，自述「' + esc(a.effectNote) + '」</li>').join('') + '</ul>'
+      + '<p class="tbl-note">带上这条清单，医生/验配师能直接看到现在实际在用的是什么，而不是只听说「有助视器」。</p></section>';
+  }
+
+  html += '<section class="card"><h2>遗传咨询要问的问题（' + cp.geneticQuestions.length + ' 条）</h2>'
+    + '<ul class="dp-points">' + cp.geneticQuestions.map((q) => '<li>' + esc(q.text)
+      + '<br><span class="meta">' + esc(q.sourceNote) + '</span></li>').join('') + '</ul>'
+    + '<p class="tbl-note">本台不给遗传风险结论、不给生育建议；这些问题只是「带进去问」的清单。</p></section>';
+
+  html += '<section class="card"><h2>要带的材料（' + cp.bringFiles.length + ' 件）</h2>'
+    + '<ul class="dp-points">' + cp.bringFiles.map((f) => '<li>' + esc(f) + '（演示条目）</li>').join('') + '</ul>'
+    + '<div style="margin-top:calc(10px * var(--tz))">'
+    + '<button class="btn primary" type="button" id="btnCareSheet">整页打开这份清单 →</button>'
+    + '<span class="meta" style="margin-left:8px">整页视图，可直接用浏览器打印成 PDF</span></div></section>';
+  $('#main').innerHTML = html;
+}
+
+/* ---------- 九、整页视图（32 号） ---------- */
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+function createPageView(options) {
+  options = options || {};
+  const crumbRoot = options.crumbRoot || '主页';
+  const root = options.root || document.body;
+  const routes = new Map();
+  const stack = [];
+  let overlay = null, panel = null, bodyEl = null, titleEl = null, crumbEl = null, backBtn = null;
+  let lastFocus = null, lastPointerTarget = null;
+
+  document.addEventListener('pointerdown', (e) => { lastPointerTarget = e.target; }, true);
+
+  function ensureShell() {
+    if (overlay) return;
+    overlay = document.createElement('div');
+    overlay.className = 'pv-overlay';
+    overlay.hidden = true;
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    panel = document.createElement('div');
+    panel.className = 'pv-panel';
+    panel.tabIndex = -1;
+    const head = document.createElement('div');
+    head.className = 'pv-head';
+    const actions = document.createElement('div');
+    actions.className = 'pv-head-actions';
+    backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'pv-btn';
+    backBtn.innerHTML = '← 返回';
+    backBtn.addEventListener('click', () => api.back());
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'pv-btn pv-btn-icon';
+    closeBtn.innerHTML = '✕';
+    closeBtn.setAttribute('aria-label', '关闭并回到' + crumbRoot);
+    closeBtn.addEventListener('click', () => api.close());
+    actions.append(backBtn, closeBtn);
+    const headTitle = document.createElement('div');
+    headTitle.className = 'pv-head-title';
+    crumbEl = document.createElement('span');
+    crumbEl.className = 'pv-crumb';
+    titleEl = document.createElement('h2');
+    titleEl.className = 'pv-title';
+    headTitle.append(crumbEl, titleEl);
+    head.append(actions, headTitle);
+    bodyEl = document.createElement('div');
+    bodyEl.className = 'pv-body';
+    panel.append(head, bodyEl);
+    overlay.append(panel);
+    root.append(overlay);
+    overlay.addEventListener('keydown', onKeydown);
+  }
+
+  function open(keyOrDef, params) {
+    const def = typeof keyOrDef === 'string' ? routes.get(keyOrDef) : keyOrDef;
+    if (!def || typeof def.render !== 'function') { console.warn('[page-view] 未注册的页面：', keyOrDef); return null; }
+    const top = stack[stack.length - 1];
+    if (top && top.key === def.key) return top;
+    ensureShell();
+    if (!stack.length) lastFocus = pickTrigger();
+    const entry = {
+      key: def.key, title: def.title || def.key, crumb: def.crumb || def.title || def.key,
+      render: def.render, params: params || {}, contentEl: document.createElement('div'), scrollTop: 0
+    };
+    stack.push(entry);
+    bodyEl.replaceChildren(entry.contentEl);
+    overlay.hidden = false;
+    paintHead();
+    try {
+      const node = def.render(entry.contentEl, api, entry.params);
+      if (node && node.nodeType === 1) entry.contentEl.append(node);
+    } catch (e) {
+      entry.contentEl.innerHTML = '<p class="pv-note">这一页没能打开：' + esc(e && e.message || e) + '</p>';
+    }
+    bodyEl.scrollTop = 0;
+    pushHistory(entry.key);
+    requestAnimationFrame(() => { const f = panel.querySelector(FOCUSABLE); (f || panel).focus(); });
+    return entry;
+  }
+
+  function pickTrigger() {
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) return active;
+    const p = lastPointerTarget;
+    if (p && p.closest) { const el = p.closest('button,a,[tabindex],[data-open]'); if (el) return el; }
+    return active || null;
+  }
+
+  function back() {
+    if (!stack.length) return;
+    const depth = stack.length;
+    if (historyUsable()) {
+      try { history.back(); } catch (e) { applyDepth(depth - 1); return; }
+      setTimeout(() => { if (stack.length === depth) applyDepth(depth - 1); }, 250);
+      return;
+    }
+    applyDepth(depth - 1);
+  }
+  function close() {
+    if (!stack.length) return;
+    const depth = stack.length;
+    if (historyUsable()) {
+      try { history.go(-depth); } catch (e) { applyDepth(0); return; }
+      setTimeout(() => { if (stack.length === depth) applyDepth(0); }, 250);
+      return;
+    }
+    applyDepth(0);
+  }
+  function applyDepth(depth) {
+    const target = Math.max(0, Math.min(depth | 0, stack.length));
+    while (stack.length > target) { const top = stack.pop(); if (bodyEl) top.scrollTop = bodyEl.scrollTop; }
+    if (!stack.length) { teardown(); return; }
+    const prev = stack[stack.length - 1];
+    overlay.hidden = false;
+    bodyEl.replaceChildren(prev.contentEl);
+    paintHead();
+    bodyEl.scrollTop = prev.scrollTop || 0;
+    requestAnimationFrame(() => { const f = panel.querySelector(FOCUSABLE); (f || panel).focus(); });
+  }
+  const historyUsable = () => typeof history !== 'undefined' && typeof history.pushState === 'function';
+  function teardown() {
+    if (!overlay) return;
+    overlay.hidden = true;
+    bodyEl.replaceChildren();
+    try { lastFocus && lastFocus.focus && lastFocus.focus(); } catch (e) { /* 触发元素可能已被重渲染 */ }
+  }
+  function paintHead() {
+    const top = stack[stack.length - 1];
+    titleEl.textContent = top.title || '未命名页';
+    crumbEl.textContent = crumbRoot + ' › ' + (top.crumb || top.title);
+    backBtn.hidden = false;
+    panel.setAttribute('aria-label', top.title || '详情');
+  }
+  function onKeydown(e) {
+    if (e.key === 'Escape') { e.preventDefault(); api.back(); return; }
+    if (e.key !== 'Tab') return;
+    const list = Array.from(panel.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null);
+    if (!list.length) return;
+    const first = list[0], last = list[list.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  function pushHistory(key) {
+    if (!historyUsable()) return;
+    try { history.pushState({ pv: stack.length }, '', '#page=' + encodeURIComponent(key)); } catch (e) { /* file:// 下可能被拒 */ }
+  }
+  window.addEventListener('popstate', (e) => {
+    const depth = e.state && typeof e.state.pv === 'number' ? e.state.pv : 0;
+    applyDepth(depth);
+  });
+  function openFromHash() {
+    const m = /(?:^#|&)page=([^&]+)/.exec(location.hash || '');
+    if (!m) return false;
+    const key = decodeURIComponent(m[1]);
+    if (!routes.has(key)) { console.warn('[page-view] 地址里这一页不存在，已回主页：', key); return false; }
+    open(key);
+    return true;
+  }
+  const api = {
+    define: (d) => { routes.set(d.key, d); return api; },
+    defineAll: (l) => { (l || []).forEach((d) => routes.set(d.key, d)); return api; },
+    open, back, close, openFromHash,
+    home: () => api.close(),
+    get depth() { return stack.length; },
+    get current() { const t = stack[stack.length - 1]; return t ? t.key : null; }
+  };
+  return api;
+}
+
+/* ---------- 十、整页视图路由：记录来源 / 就诊准备单 / 疾病概要 / 设置 ---------- */
+function recordPage() {
+  return {
+    key: 'record', title: '记录来源', crumb: '记录来源',
+    render(body, api, params) {
+      const built = buildSeries(profile());
+      const all = built.series.concat(built.excluded);
+      const s = all.find((x) => x.id === params.seriesId);
+      const pt = s && s.points.find((x) => x.date === params.date);
+      if (!s || !pt) {
+        body.innerHTML = '<div class="pv-inner"><p class="pv-note">这条记录已不在当前档案里（可能切换了档案）。请回到列表重新点开。</p></div>';
+        return;
+      }
+      body.innerHTML = '<div class="pv-inner">'
+        + '<section class="pv-section"><h2>原始值（照抄，不改写）</h2>'
+        + '<div class="table-wrap"><table><tbody>'
+        + '<tr><th scope="row">指标</th><td>' + esc(s.label) + '</td></tr>'
+        + '<tr><th scope="row">日期</th><td>' + fmtDate(pt.date) + '</td></tr>'
+        + '<tr><th scope="row">数值 / 单位</th><td><strong>' + fmtNum(pt.value) + ' ' + esc(s.unit) + '</strong></td></tr>'
+        + '<tr><th scope="row">设备 / 方法</th><td>' + esc(s.device) + '</td></tr>'
+        + '<tr><th scope="row">可比组</th><td>' + esc(s.comparableGroup) + '</td></tr>'
+        + '<tr><th scope="row">来源说明</th><td>' + esc(pt.source || '来源待补') + '</td></tr>'
+        + '</tbody></table></div>'
+        + '<p class="pv-note" style="margin-top:10px">本页只照抄检查单上的一行；原始报告原件不在本台内（原型阶段未接入文件目录）。'
+        + '需要核对时请带纸质或电子原件。</p></section>'
+        + '<section class="pv-section"><h2>这条记录属于哪个可比组</h2>'
+        + '<p class="pv-note">可比组 = 同设备 + 同方法 + 同量纲。换设备（例如从 Humphrey 换成 Goldmann）就另成一组，'
+        + '两组之间<strong>不连线</strong>，也不做换算。当前组内共 ' + s.points.length + ' 次记录。</p></section>'
+        + '<section class="pv-section"><h2>这一句需要问你的医生</h2>'
+        + '<p class="pv-note">这条数值对你意味着什么、要不要因此改变复查安排，本台不给判断。</p></section>'
+        + '</div>';
+    }
+  };
+}
+
+function careSheetPage() {
+  return {
+    key: 'care-sheet', title: '就诊准备单（整页）', crumb: '就诊准备单',
+    render(body) {
+      const p = profile();
+      const cp = p.carePrep || { visitQuestions: [], geneticQuestions: [], bringFiles: [] };
+      const aids = (p.aids || []).filter((a) => a.active);
+      const scenes = (p.scenes || []).slice().sort(byDate).reverse().slice(0, 5);
+      body.innerHTML = '<div class="pv-inner">'
+        + '<section class="pv-section"><h2>一、这次要问的问题</h2><ol>'
+        + cp.visitQuestions.map((q) => '<li>' + esc(q.text) + ' <span class="pv-note">（' + esc(q.sourceNote) + '）</span></li>').join('')
+        + '</ol></section>'
+        + '<section class="pv-section"><h2>二、最近的场景记录（说清「哪类场景最影响生活」）</h2><ul class="dp-points">'
+        + scenes.map((s) => '<li>' + fmtDate(s.date) + ' · ' + esc(sceneLabel(s.scene)) + ' · ' + esc(outcomeLabel(s.outcome)) + ' · ' + esc(s.note) + '</li>').join('')
+        + '</ul><p class="pv-note">只列最近 ' + scenes.length + ' 条，三类场景分开写，不做综合评分。</p></section>'
+        + '<section class="pv-section"><h2>三、在用辅具（' + aids.length + ' 件）</h2>'
+        + (aids.length
+          ? '<ul class="dp-points">' + aids.map((a) => '<li>' + esc(a.type) + '（' + esc(aidCatLabel(a.category)) + '）：' + esc(a.scene) + '</li>').join('') + '</ul>'
+          : '<p class="pv-note">这个档案没有登记在用的辅具。</p>') + '</section>'
+        + '<section class="pv-section"><h2>四、遗传咨询要问的</h2><ul class="dp-points">'
+        + cp.geneticQuestions.map((q) => '<li>' + esc(q.text) + '</li>').join('') + '</ul></section>'
+        + '<section class="pv-section"><h2>五、要带的材料</h2><ul class="dp-points">'
+        + cp.bringFiles.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul></section>'
+        + '<section class="pv-section"><h2>六、使用说明</h2>'
+        + '<p class="pv-note">这一页可用浏览器「打印 → 另存为 PDF」带走（原型不做导出文件）。所有条目来自演示档案，正式版本会换成你自己的记录。'
+        + '<strong>这一句需要问你的医生</strong>：清单上任何一条该不该做、要不要调整，都不是本台能答的。</p></section>'
+        + '</div>';
+    }
+  };
+}
+
+function sourceRow(s) {
+  if (s.nolink) {
+    return esc(s.org) + ' · ' + esc(s.doc) + ' · ' + esc(s.version || '') + ' · <span class="badge warn">未取得原件</span> ' + esc(s.note || '');
+  }
+  if (s.entry) {
+    return esc(s.org) + ' · ' + esc(s.doc) + ' · ' + esc(s.version || '') + ' · <a href="' + esc(s.url)
+      + '" target="_blank" rel="noopener noreferrer">官方入口 ↗</a> ' + esc(s.note || '');
+  }
+  if (s.original === true) {
+    const label = s.kind === 'pdf' ? '原件已取得 · 打开 / 下载 ↗'
+      : (s.kind === 'registry' ? '登记库检索入口 ↗' : '原件已取得 · 打开 ↗');
+    return esc(s.org) + ' · ' + esc(s.doc) + ' · ' + esc(s.version || '') + ' · <a href="' + esc(s.url)
+      + '" target="_blank" rel="noopener noreferrer">' + label + '</a>'
+      + (s.page ? ' · ' + esc(s.page) : '') + (s.note ? ' · ' + esc(s.note) : '');
+  }
+  return esc(s.org) + ' · ' + esc(s.doc) + ' · ' + esc(s.version || '') + ' · <a href="' + esc(s.secondaryUrl)
+    + '" target="_blank" rel="noopener noreferrer">未取得原件，据二次来源 ↗</a>' + (s.note ? ' · ' + esc(s.note) : '');
+}
+
+function primerPage() {
+  return {
+    key: 'primer', title: '疾病概要：无脉络膜症是什么？', crumb: '疾病概要',
+    render(body) {
+      const P = PRIMER;
+      if (!P || !Array.isArray(P.sections)) {
+        body.innerHTML = '<div class="pv-inner"><p class="pv-note">疾病概要数据没有加载成功。</p></div>';
+        return;
+      }
+      let html = '<div class="pv-inner">';
+      html += '<section class="pv-section"><h2>这份概要是什么</h2>'
+        + '<p class="dp-lead">' + esc(P.name) + '（' + esc(P.en) + '）的公共背景：定义、依据哪些文件、世上大致有哪些手段类别、这几年在变什么。'
+        + '四段内容对<b>所有档案同一份</b>，不随你的记录变化；数据更新日 ' + esc(P.updated) + '。</p>'
+        + '<p class="dp-lead">这是第 ② 层（解释），<b>不生成任何针对你的判断</b>。哪一条适用于你、下一步做什么——<b>这一句需要问你的医生</b>。</p>'
+        + '<p class="dp-lead"><span class="badge demo">演示原型：四段内容按公开文件整理，链接与实测结果逐条登记在 research/SOURCES-LEDGER.md</span></p></section>';
+
+      P.sections.forEach((sec, i) => {
+        html += '<section class="pv-section"><h2>' + (i + 1) + ' · ' + esc(sec.title) + '</h2>';
+        if (sec.intro) html += '<p class="dp-lead">' + esc(sec.intro) + '</p>';
+        if (sec.points && sec.points.length) html += '<ul class="dp-points">' + sec.points.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+        if (sec.table) {
+          html += '<div class="dp-table-wrap"><table class="dp-table"><thead><tr>'
+            + sec.table.head.map((h) => '<th scope="col">' + esc(h) + '</th>').join('') + '</tr></thead><tbody>';
+          sec.table.rows.forEach((row) => {
+            html += '<tr>' + row.map((cell) => {
+              if (cell && typeof cell === 'object') {
+                if (cell.nolink) return '<td><span class="badge warn">未取得原件</span><br><span class="meta">' + esc(cell.text || '') + ' ' + esc(cell.note || '') + '</span></td>';
+                if (cell.kind === 'hub') return '<td><a href="' + esc(cell.url) + '" target="_blank" rel="noopener noreferrer">' + esc(cell.text || '官方入口') + ' ↗</a><br><span class="meta">' + esc(cell.note || '') + '</span></td>';
+                if (cell.original === false) return '<td><a href="' + esc(cell.secondaryUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(cell.text || '未取得原件，据二次来源') + ' ↗</a></td>';
+                return '<td><a href="' + esc(cell.url) + '" target="_blank" rel="noopener noreferrer">' + esc(cell.text || '原件已取得') + ' ↗</a></td>';
+              }
+              return '<td>' + esc(cell) + '</td>';
+            }).join('') + '</tr>';
+          });
+          html += '</tbody></table></div>';
+        }
+        if (sec.groups && sec.groups.length) {
+          html += '<div class="dp-groups">' + sec.groups.map((g) => '<div class="dp-group"><h4>' + esc(g.label) + '</h4><ul class="dp-points">'
+            + (g.points || []).map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul></div>').join('') + '</div>';
+        }
+        if (sec.id === 'landscape') {
+          const exit = (sec.points || []).find((t) => t.indexOf('不代表任何一项适合你') >= 0);
+          if (exit) html += '<p class="dp-exit">' + esc(exit) + '</p>';
+        }
+        if (sec.sources && sec.sources.length) html += '<p class="dp-src">来源：' + sec.sources.map(sourceRow).join(' ｜ ') + '</p>';
+        html += '</section>';
+      });
+
+      html += '<section class="pv-section"><h2>这一页不做什么</h2><ul class="dp-points">'
+        + '<li>不根据你的档案调整内容——概要就是公共背景，对所有档案同一份。</li>'
+        + '<li>不写药名、剂量、疗程、疗效排序与手术指征；不给「你适合哪条路」的推荐。</li>'
+        + '<li>不复制指南正文，只引病种名、目录编号与版本；没拿到原件的写「未取得原件，据二次来源」。</li>'
+        + '</ul><p class="dp-src">页面形态：整页视图（四段必然超过 1.5 屏）。打开压一条 history，关闭走 history.back()；返回与关闭是两个入口。</p></section>';
+      html += '</div>';
+      body.innerHTML = html;
+    }
+  };
+}
+
+function settingsPage() {
+  return {
+    key: 'settings', title: '设置', crumb: '设置',
+    render(body) {
+      body.innerHTML = '<div class="pv-inner">'
+        + '<section class="pv-section"><h2>字号（低视力优先，默认就是大字）</h2>'
+        + '<p class="pv-note">默认档为「大字」（正文约 19.6px），比常规工作台明显大一档；三档都直接改整页字号，不重载页面。</p>'
+        + '<div class="seg" role="group" aria-label="字号三档">'
+        + ['standard', 'large', 'xlarge'].map((k) => '<button type="button" data-font="' + k + '" aria-pressed="' + (state.font === k) + '">'
+          + FONT_LABEL[k] + '（×' + FONT_STEPS[k] + '）</button>').join('')
+        + '</div></section>'
+        + '<section class="pv-section"><h2>动效</h2>'
+        + '<p class="pv-note">系统开启「减少动效」时本台自动跟随；也可在这里强制减少。减少动效下卡片翻转、曲线与数据点<strong>直接呈现终态</strong>，不是隐藏。</p>'
+        + '<div class="seg" role="group" aria-label="动效">'
+        + ['auto', 'reduce'].map((k) => '<button type="button" data-motion="' + k + '" aria-pressed="' + (state.motion === k) + '">'
+          + (k === 'auto' ? '跟随系统' : '强制减少动效') + '</button>').join('')
+        + '</div></section>'
+        + '<section class="pv-section"><h2>档案</h2>'
+        + '<p class="pv-note">本原型带两套<b>虚构演示档案</b>：A 早期（夜盲为主、视力尚好）、B 中后期（视野明显缩小）。切换后整页按新档案重建，不串档。</p>'
+        + '<div class="seg" role="group" aria-label="档案切换">'
+        + DEMO.profiles.map((p) => '<button type="button" data-profile="' + esc(p.key) + '" aria-pressed="' + (state.profileKey === p.key) + '">'
+          + esc(p.label) + '</button>').join('')
+        + '</div>'
+        + '<p class="pv-note" style="margin-top:10px"><b>还没有「新建自己的档案」</b>：本原型只做演示、不保存任何输入。'
+        + '正式版本要能新建并管理自己的档案（多档案 + 本机保存），这一条在验收清单里单列为未实现。</p></section>'
+        + '<section class="pv-section"><h2>数据与版本</h2><div class="table-wrap" style="margin-top:8px"><table><tbody>'
+        + '<tr><th scope="row">工作台版本</th><td>' + esc(VERSION) + '（顶栏 chip、页脚同名）</td></tr>'
+        + '<tr><th scope="row">演示数据版本</th><td>' + esc(DEMO.meta.version) + ' · 生成于 ' + esc(DEMO.meta.generatedAt) + '</td></tr>'
+        + '<tr><th scope="row">疾病概要更新日</th><td>' + esc(PRIMER.updated) + '</td></tr>'
+        + '<tr><th scope="row">网络请求</th><td>0（零外链、无 fetch、无埋点）</td></tr>'
+        + '<tr><th scope="row">数据来源</th><td>全部虚构演示；不含真实病历、姓名、报告编号</td></tr>'
+        + '</tbody></table></div></section>'
+        + '<section class="pv-section"><h2>这一台不做什么</h2>'
+        + '<p class="pv-note">不诊断、不处置、不预测、不排序推荐；不替任何人决定要不要做某项检查。需要判断的一句是：「这一句需要问你的医生」。</p></section>'
+        + '</div>';
+    }
+  };
+}
+
+const pv = createPageView({ crumbRoot: '工作台' });
+pv.defineAll([recordPage(), careSheetPage(), primerPage(), settingsPage()]);
+
+/* ---------- 十一、页签、事件与重渲染 ---------- */
+const TABS = [
+  { id: 'dash', label: '看板' },
+  { id: 'vision', label: '① 视野与中心视力' },
+  { id: 'scenes', label: '② 夜行与暗适应场景' },
+  { id: 'aids', label: '③ 辅具与阅读方式' },
+  { id: 'care', label: '④ 就诊与遗传咨询准备' },
+  { id: 'primer', label: '⑤ 疾病概要' }
+];
+
+function renderTabs() {
+  $('#tabs').innerHTML = TABS.map((t) =>
+    '<button class="tab" type="button" data-tab="' + t.id + '" aria-pressed="' + (state.tab === t.id) + '"'
+    + (t.id === 'primer' ? ' aria-haspopup="dialog"' : '') + '>' + esc(t.label) + '</button>').join('');
+}
+
+function renderStatus() {
+  const p = profile();
+  $('#statusline').innerHTML = esc(p.badge) + ' · 最近一次 ' + fmtDate(p.visit.last) + ' · 下次 ' + fmtDate(p.visit.next)
+    + ' · 本页不诊断、不处置';
+  $('#profileSelect').innerHTML = DEMO.profiles.map((x) => '<option value="' + esc(x.key) + '"'
+    + (x.key === state.profileKey ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('');
+}
+
+const isReduced = () => document.body.dataset.motion === 'reduce';
+
+function applyFont() {
+  document.documentElement.style.setProperty('--tz', String(FONT_STEPS[state.font]));
+  $('#root').dataset.font = state.font;
+  const btn = $('#btnFont');
+  btn.setAttribute('aria-pressed', String(state.font !== 'standard'));
+  btn.textContent = '字号：' + FONT_LABEL[state.font];
+  btn.setAttribute('aria-label', '字号：当前为' + FONT_LABEL[state.font] + '档，点击切换下一档');
+}
+
+function applyMotion() {
+  const sys = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = state.motion === 'reduce' || (state.motion === 'auto' && sys);
+  document.body.dataset.motion = reduced ? 'reduce' : 'auto';
+  if (reduced && $('#chart-body')) forceChartFinal();
+}
+
+function render() {
+  renderStatus();
+  renderTabs();
+  applyFont();
+  applyMotion();
+  if (state.tab === 'dash') renderDash();
+  else if (state.tab === 'vision') renderVision();
+  else if (state.tab === 'scenes') renderScenes();
+  else if (state.tab === 'aids') renderAids();
+  else if (state.tab === 'care') renderCare();
+}
+
+function switchProfile(key) {
+  if (!DEMO.profiles.some((p) => p.key === key) || key === state.profileKey) return;
+  state.profileKey = key;
+  state.chart.sel.clear();
+  state.flipped.clear();
+  state.careChecked.clear();
+  state.includeAids = false;
+  pv.close();
+  render();
+  $('#profileSelect').value = key;
+}
+
+/* 顶栏与页签委托（单一点击入口，键盘原生可用） */
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest('[data-tab]');
+  if (tab) {
+    const id = tab.dataset.tab;
+    if (id === 'primer') { pv.open('primer'); return; }
+    state.tab = id;
+    render();
+    $('#main').focus();
+    return;
+  }
+  const goto = e.target.closest('[data-goto]');
+  if (goto) { state.tab = goto.dataset.goto; render(); return; }
+  if (e.target.closest('[data-primer-open]')) { pv.open('primer'); return; }
+  const range = e.target.closest('[data-range]');
+  if (range) { state.chart.range = range.dataset.range; renderDash(); return; }
+  const rec = e.target.closest('[data-record]');
+  if (rec) { pv.open('record', { seriesId: rec.dataset.record, date: rec.dataset.date }); return; }
+  const card = e.target.closest('[data-card]');
+  if (card) {
+    const id = card.dataset.card;
+    if (state.flipped.has(id)) state.flipped.delete(id); else state.flipped.add(id);
+    const on = state.flipped.has(id);
+    card.setAttribute('aria-pressed', String(on));
+    const front = card.querySelector('.front'), back = card.querySelector('.back');
+    front.setAttribute('aria-hidden', String(on));
+    back.setAttribute('aria-hidden', String(!on));
+    if (on) { front.setAttribute('inert', ''); back.removeAttribute('inert'); }
+    else { back.setAttribute('inert', ''); front.removeAttribute('inert'); }
+    return;
+  }
+  if (e.target.closest('#btnAidsToCare')) { state.includeAids = true; state.tab = 'care'; render(); $('#main').focus(); return; }
+  if (e.target.closest('#btnCareSheet')) { pv.open('care-sheet'); return; }
+  if (e.target.closest('#btnSettings')) { pv.open('settings'); return; }
+  if (e.target.closest('#btnFont')) {
+    const order = ['standard', 'large', 'xlarge'];
+    state.font = order[(order.indexOf(state.font) + 1) % order.length];
+    applyFont();
+    if (pv.current === 'settings') pv.close();
+    return;
+  }
+  const fbtn = e.target.closest('[data-font]');
+  if (fbtn) {
+    state.font = fbtn.dataset.font;
+    applyFont();
+    $$('[data-font]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.font === state.font)));
+    return;
+  }
+  const mbtn = e.target.closest('[data-motion]');
+  if (mbtn) {
+    state.motion = mbtn.dataset.motion;
+    applyMotion();
+    $$('[data-motion]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.motion === state.motion)));
+    return;
+  }
+  const pbtn = e.target.closest('[data-profile]');
+  if (pbtn) { switchProfile(pbtn.dataset.profile); return; }
+});
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'profileSelect') { switchProfile(t.value); return; }
+  if (t.dataset && t.dataset.series) {
+    if (t.checked) state.chart.sel.add(t.dataset.series); else state.chart.sel.delete(t.dataset.series);
+    if (state.chart.sel.size > 4) { state.chart.sel.delete(t.dataset.series); t.checked = false; }
+    chartRender();
+    return;
+  }
+  if (t.id === 'toggleEvents') { state.chart.events = t.checked; chartRender(); return; }
+  if (t.dataset && t.dataset.care) {
+    if (t.checked) state.careChecked.add(t.dataset.care); else state.careChecked.delete(t.dataset.care);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  const card = e.target.closest && e.target.closest('[data-card]');
+  if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); card.click(); }
+});
+
+if (window.matchMedia) {
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (mq.addEventListener) mq.addEventListener('change', () => applyMotion());
+}
+
+/* 启动：默认勾上前 4 条序列，然后渲染；再处理深链 #page=primer（32 号 A7） */
+(function boot() {
+  const built = buildSeries(profile());
+  built.series.slice(0, 4).forEach((s) => state.chart.sel.add(s.id));
+  render();
+  $('#footVersion').textContent = VERSION;
+  $('#versionChip').textContent = 'v' + VERSION;
+  pv.openFromHash();
+})();
+</script>
+</body>
+</html>
