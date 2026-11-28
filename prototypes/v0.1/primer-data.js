@@ -12,7 +12,7 @@
  * 本文件是演示原型的数据，医学口径属第 ② 层（解释），不生成任何针对个人的判断。
  */
 window.DISEASE_PRIMER = {
-  brand: '小夜宝 ChoroPal',
+  brand: '小脉络宝 ChmPal',
   name: '无脉络膜症',
   en: 'Choroideremia（CHM，CHM/REP1 相关）',
   updated: '2026-11-25',

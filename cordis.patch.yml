@@ -1,3 +1,5 @@
 - insert:
-    - id: choroideremia-workbench-main
+    - id: choroideremia-main
       name: "@xyb-community/choroideremia-workbench"
+      config:
+        root: !!js dshHomePath('choroideremia')

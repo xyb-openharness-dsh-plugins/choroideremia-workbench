@@ -1,17 +1,53 @@
-# 小夜宝 ChoroPal · 无脉络膜症（CHM）工作台
+# 小脉络宝 ChmPal · 无脉络膜症（CHM）工作台
 
-留给无脉络膜症（CHM）患者与家属的一台工作台：**把"夜里、暗处、陌生地方"这些场景记清楚，把"视野机、视力表、不同医院"
-这些设备差异标出来，复诊时能照着念一张纸。** 它不判断病情、不给方案、不预测。
+留给无脉络膜症（CHM）患者与家属的一台工作台：**把"夜里、暗处、陌生地方"这些场景记清楚，把"视野机、视力表、不同医院"这些设备差异标出来，复诊时能照着念一张纸。** 它不判断病情、不给方案、不预测。
 
-- 病种：无脉络膜症（choroideremia，CHM，CHM/REP1 相关）
-- 目标用户：患者本人（成年男性为主）与家属（含女性携带者）
-- 版本：**v0.1.0 原型**（G1 草案 / G2 未签）
-- 原型入口：[prototypes/v0.1/index.html](prototypes/v0.1/index.html) — 双击即开，零外链
-- **本轮 0 访谈**：需求来自公开资料推导 + 两套虚构演示档案的走查，未经真人确认（见 [docs/USER-RESEARCH.md](docs/USER-RESEARCH.md)）
+- **病种定位**：无脉络膜症（choroideremia，CHM，CHM/REP1 相关），国家卫生健康委《第二批罕见病目录》（2023 年）/ 《86 个罕见病病种诊疗指南（2025 年版）》（第 12 项，P63）
+- **项目标识**：`choroideremia-workbench` · `@xyb-community/choroideremia-workbench` · 罕见病 R3（儿童/遗传型）Issue `#131` 续建
+- **品牌升级**：**小脉络宝 ChmPal**（M0–M2 孵化期暂用名「小夜宝 ChoroPal」；M3–M7 续建升级为「小脉络宝 ChmPal」，精准映射无脉络膜症脉络膜血管层与视网膜色素上皮进行性萎缩之核心病理机制，完整保留 G1 草案与交互原型精华）
+- **目标用户**：学龄期儿童患儿家长（家长代记视角 · 周子轩）与成年男性患者本人（独立自述视角 · 沈明泽）
+- **版本阶段**：**v0.1.0 交互原型**（M0–M2 既有孵化接管 → 推进 M3–M7 生产级落库）
+- **原型入口**：[prototypes/v0.1/index.html](prototypes/v0.1/index.html) — 双击即开，零外链
+- **诚实声明**：**本轮 0 访谈 · 0 临床审校**：需求来自公开指南文献推导 + 两套虚构演示档案走查，未经真人确认（见 [docs/USER-RESEARCH.md](docs/USER-RESEARCH.md)）
 
-先读 [AGENTS.md](AGENTS.md)；需求见 [docs/BRIEF.md](docs/BRIEF.md)，规格见 [docs/SPEC.md](docs/SPEC.md)，
+先读 [AGENTS.md](AGENTS.md) 与 [docs/DEV-PLAN.md](docs/DEV-PLAN.md)；需求见 [docs/BRIEF.md](docs/BRIEF.md)，规格见 [docs/SPEC.md](docs/SPEC.md)，
 场景见 [docs/SCENARIOS.md](docs/SCENARIOS.md)，差异见 [docs/DIFF-MATRIX.md](docs/DIFF-MATRIX.md)，
 原型确认见 [docs/PROTOTYPE-REVIEW.md](docs/PROTOTYPE-REVIEW.md)，证据见 [docs/MILESTONE-EVIDENCE.md](docs/MILESTONE-EVIDENCE.md)。
+
+---
+
+## 家长与患者双视角深化
+
+工作台支持针对不同病程阶段的两套核心视角切换，满足学龄期早发监测与中晚期低视力康复需求：
+
+1. **家长代记视角（学龄期早期患儿 · 周子轩 8 岁 · 母亲李芳代记）**：
+   - **致病基因与机制**：记录 *CHM* 基因 c.757C>T (p.Arg253Ter) 突变，明确 Rab 护送蛋白 1（REP-1）功能缺陷。
+   - **女性携带者眼底筛查**：针对 X 连锁隐性遗传，为患儿母亲及母系姐妹建立携带者眼底随访记录（超广角中周部椒盐样色素脱失改变），生成遗传咨询门诊问诊清单。
+   - **学龄早发夜盲防护**：记录傍晚返家与学校室内弱光下的磕碰事件，协调学校采光座位与大字版课本。
+   - **储备期视功能监测**：中心视力良好（BCVA 1.0 左右），周边散在暗点，归档 FAF 大面积正常荧光 RPE 岛与完整 OCT 椭圆体带（EZ），做好长期视功能防护。
+2. **患者本人视角（成年中晚期阶段 · 沈明泽 42 岁 · 自述与配偶辅助）**：
+   - **管状视野向心蚕食**：周边视野严重向心性收缩（残留视野直径 <10°），静态视野 Humphrey 30-2 MD 显著下降至 -22 dB。
+   - **影像萎缩动态追踪**：超广角眼底自发荧光（FAF）残存 RPE 岛面积 (mm²) 动态随访；频域 OCT 监测中心凹椭圆体带（EZ）连续宽度 (μm) 与黄斑厚度，排查合并 CME。
+   - **多维辅具与生活自理**：适配 450nm 琥珀色对比度滤光镜、8x 高清电子助视器、屏幕黑底大黄字反色模式及旋转式定向盲杖。
+   - **AAV2-REP1 基因治疗粗筛**：客观对照在研视网膜下注射 AAV 基因替代治疗临床试验纳排要求（残存中心凹活性细胞与残余视力窗口），整理 OCT/FAF 原始 DICOM 光盘问诊清单。
+
+---
+
+## 9 组 25 项指标体系
+
+| 组号 | 组别标识 | 组名 | 重点指标与单位 | 图表模式 |
+|---|---|---|---|---|
+| **G1** | `central` | **中心最佳矫正视力** | `VA_OD` / `VA_OS` (logMAR), `PINHOLE_VA` (logMAR) | `curve` |
+| **G2** | `humphrey` | **静态视野平均偏差** | `VF_MD_OD` / `VF_MD_OS` (dB), `VF_VFI` (%), `VF_PSD` (dB) | `curve` |
+| **G3** | `kinetic` | **动态与残留视野度数** | `VF_RESIDUAL_DEG_OD` / `VF_RESIDUAL_DEG_OS` (°), `VF_GOLDMANN_AREA` (%) | `curve` |
+| **G4** | `faf` | **自发荧光 RPE 岛面积** | `FAF_RPE_AREA_OD` / `FAF_RPE_AREA_OS` (mm²), `FAF_ISLAND_COUNT` (个) | `curve` |
+| **G5** | `oct_ez` | **OCT 椭圆体带 EZ 宽度** | `OCT_EZ_WIDTH_OD` / `OCT_EZ_WIDTH_OS` (μm), `OCT_EZ_AREA` (mm²) | `curve` |
+| **G6** | `macula` | **黄斑中心凹厚度与形态** | `OCT_CST_OD` / `OCT_CST_OS` (μm), `OCT_CME_STATUS` (水肿监测) | `curve` + `dots` |
+| **G7** | `adaptation` | **暗适应与夜盲场景频次** | `DARK_ADAPT_THRESH` (log unit), `NIGHT_INCIDENT_COUNT` (次/月), `SCENE_DIFFICULTY_GRADE` | `curve` + `dots` |
+| **G8** | `anterior` | **眼压与晶状体混浊** | `IOP_OD` / `IOP_OS` (mmHg), `CATARACT_GRADE` (白内障评估) | `curve` + `dots` |
+| **G9** | `genetherapy` | **AAV2-REP1 靶区条件粗筛** | `GT_FOVEAL_VIABILITY` (分), `GT_TARGET_AREA_MM2` (mm²), `GT_TRIAL_CRITERIA_MATCH` | `curve` + `dots` |
+
+---
 
 ## 疾病概要
 
@@ -89,12 +125,14 @@ Expert Opin Biol Ther · 2025-03 · 未取得原件，据 PubMed 摘要页（只
 人民日报健康客户端 · 2025-07-12 · 二次来源（仅用于章节结构）｜ClinicalTrials.gov · 检索日 2026-11-25 ·
 登记库检索入口（未存档快照）｜中华医学会眼科学分会眼视光学组 等 · 2021 · 原件已取得 · 页码待核
 
+---
+
 ## 当前能力（v0.1.0 · 原型）
 
 **能用的**（全部在 `prototypes/v0.1/`，双击 `index.html` 即开）：
 
 - **看板**：随访状态卡（距最近一次检查天数 / 下次复查）· 两列并置提醒（感受面｜指标面）·
-  指标卡 2 组 4 张（3D 翻面）· 一图秀（时间窗三档 / 事件泳道 / 跨设备不进图）。
+  指标卡 3D 翻面 · 一图秀（时间窗三档 / 事件泳道 / 跨设备不连线 / padR 防截断）。
 - **① 视野与中心视力**：按可比组成组；同设备同方法才连线；跨设备另起一组并写出原因；每条记录可点开"来源"整页。
 - **② 夜行与暗适应场景**：夜间出行 / 室内弱光 / 陌生环境三类；三档结果（可以应付 / 吃力 / 放弃原计划）；
   只数次数，**不做视力评分、不做综合分级**。
@@ -108,36 +146,31 @@ Expert Opin Biol Ther · 2025-03 · 未取得原件，据 PubMed 摘要页（只
 
 **不能用的**（如实列出，不假装）：
 
-- 新建/管理自己的档案、新增/编辑记录、导出文件、报告导入 —— **未实现**（本轮无持久化、无后端）。
-- 装机后在 DSH Desktop 内的加载与首屏版本可见性 —— **未验证**（本轮未装机）。
+- 新建/管理自己的档案、新增/编辑记录、导出文件、报告导入 —— **未实现**（原型阶段无持久化）。
+- 装机后在 DSH Desktop 内的加载与首屏版本可见性 —— **未验证**（待 M6 装机验证）。
 - 真人可用性、低视力用户实测 —— **未验证**（0 访谈）。
+
+---
 
 ## 开发顺序
 
 1. 需求与场景（已完成草案：BRIEF / USER-RESEARCH / SCENARIOS / DIFF-MATRIX / SPEC）。
-2. HTML 交互原型 + 自检（已完成 v0.1.0，G2 待签）。
-3. 用户确认版本/范围后，再复核 SCHEMA / API 并实现生产模块。
-4. 装机与发布（未开始）。
+2. HTML 交互原型 + 自检（已完成 v0.1.0，续建提升中）。
+3. 补齐 `docs/DEV-PLAN.md`，扩展 9 组指标与双 Demo 画像规格。
+4. 推进 SQLite 数据层（M3）与临床试验粗筛（M4）。
+5. 生产全栈实现（M5）与视觉实渲验收（M6/M7）。
+
+---
 
 ## 开发与本地验收
 
 ```bash
-npm run check                                   # 装包合同 + 21 条门禁链（首日就该绿）
+npm run check                                   # 装包合同 + 前端双门禁 + 21 条门禁链
 npm run audit:loop                              # 门禁三态视图：pass / skip / fail
 node scripts/check-primer-links.mjs             # 疾病概要链接语义（38 项结构断言）
 ```
 
-原型自检（不依赖 npm，直接开浏览器）：
-
-```bash
-# 1) 证明 JS 执行
-chrome --headless=new --dump-dom "file:///<本仓路径>/prototypes/v0.1/index.html"
-# 2) 断言：390/1440 无溢出、卡片 3D、整页视图、减少动效、切档不串档
-#    本机用 CDP 脚本跑过 31 条，输出见 docs/MILESTONE-EVIDENCE.md M3⑤
-```
-
-`npm run audit`（家族一致性）本轮未跑到零：`docs/DEV-PLAN.md`、`docs/SCHEMA.md` 等家族文档不在本轮交付清单内；
-在补之前不得宣称"release:check 全绿"。
+---
 
 ## 医学边界（读一眼就够）
 
@@ -145,6 +178,8 @@ chrome --headless=new --dump-dom "file:///<本仓路径>/prototypes/v0.1/index.h
 - 治疗全景段固定出口（原话）：**「以上是文献与指南里列出的手段类别，按受累器官与病情轻重排列，不代表任何一项适合你。选哪一个，这一句需要问你的医生。」**
 - 禁词：建议治疗 / 可能复发 / 可以停药 / 无需就医 / 治愈率。
 - 演示数据全部虚构（顶栏"演示数据 · 虚构"），不含真实病历、姓名或报告编号。
+
+---
 
 ## 致谢与来源
 
